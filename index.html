@@ -476,7 +476,7 @@
             </div>
             <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-2">Rolling Mill Ninja</h2>
             <p class="text-slate-300 text-xs sm:text-sm leading-relaxed mb-5">
-              Hot-rolled steel slabs arc across the inspection line. Swipe briskly in mid-air with one or both hands to reject <strong class="text-orange-300 font-semibold">Edge Cracks, Scale Pits &amp; Blowholes</strong> while sparing gleaming <strong class="text-cyan-300 font-semibold">PRIME OK</strong> slabs.
+              Assorted metal slabs, ingots, hex billets, I-beams &amp; discs arc across the inspection line. Swipe briskly with one or both hands to slice <strong class="text-red-400 font-semibold">red-rimmed defective metals</strong> while sparing <strong class="text-sky-400 font-semibold">blue-rimmed prime metals</strong>.
             </p>
           </div>
           <button id="btn-launch-ninja" class="btn-amber w-full py-3.5 rounded-xl font-display font-semibold text-base sm:text-lg tracking-wide text-white uppercase cursor-pointer">
@@ -1212,8 +1212,25 @@
     }
 
     // =========================================================================
-    // 4. GAME 1: ROLLING MILL NINJA (Fruit Ninja Parabolic Arcs over AR Webcam)
+    // 4. GAME 1: ROLLING MILL NINJA (Multi-Metal Parabolic Arcs over AR Webcam)
     // =========================================================================
+    const METAL_TYPES = [
+      { name: 'Steel',    stops: ['#cbd5e1', '#f8fafc', '#94a3b8', '#e2e8f0'] },
+      { name: 'Copper',   stops: ['#b45309', '#fdba74', '#9a3412', '#fb923c'] },
+      { name: 'Brass',    stops: ['#a16207', '#fef08a', '#854d0e', '#facc15'] },
+      { name: 'Titanium', stops: ['#475569', '#c7d2fe', '#334155', '#818cf8'] },
+      { name: 'Aluminum', stops: ['#e2e8f0', '#ffffff', '#cbd5e1', '#f1f5f9'] },
+      { name: 'Bronze',   stops: ['#0f766e', '#99f6e4', '#115e59', '#5eead4'] }
+    ];
+
+    const METAL_SHAPES = [
+      { id: 'slab',  aspect: 0.62 },
+      { id: 'ingot', aspect: 0.66 },
+      { id: 'hex',   aspect: 0.86 },
+      { id: 'ibeam', aspect: 0.86 },
+      { id: 'disc',  aspect: 0.92 }
+    ];
+
     class RollingMillGame {
       constructor(app) {
         this.app = app;
@@ -1271,11 +1288,13 @@
 
         for (let i = 0; i < count; i++) {
           const isDefective = Math.random() < 0.66;
-          const defects = ['EDGE CRACK', 'SCALE PITS', 'BLOWHOLES'];
+          const defects = ['CRACK', 'PITS', 'BLOWHOLES'];
           const defectType = isDefective ? defects[Math.floor(Math.random() * defects.length)] : null;
+          const metal = METAL_TYPES[Math.floor(Math.random() * METAL_TYPES.length)];
+          const shapeSpec = METAL_SHAPES[Math.floor(Math.random() * METAL_SHAPES.length)];
 
-          const slabW = Math.max(82, Math.min(144, w * (w < 640 ? 0.22 : 0.16)));
-          const slabH = slabW * 0.62;
+          const slabW = Math.max(82, Math.min(138, w * (w < 640 ? 0.21 : 0.155)));
+          const slabH = slabW * shapeSpec.aspect;
 
           const startX = w * 0.14 + Math.random() * (w * 0.72);
           const startY = h + slabH * 0.6 + i * 28;
@@ -1293,9 +1312,9 @@
           const pits = [];
           for (let p = 0; p < 6; p++) {
             pits.push({
-              rx: (Math.random() - 0.5) * slabW * 0.62,
-              ry: (Math.random() - 0.5) * slabH * 0.52,
-              r: 4 + Math.random() * 5.5
+              rx: (Math.random() - 0.5) * slabW * 0.48,
+              ry: (Math.random() - 0.5) * slabH * 0.44,
+              r: 3.8 + Math.random() * 4.8
             });
           }
 
@@ -1311,6 +1330,8 @@
             vAngle: (Math.random() - 0.5) * 3.4,
             isDefective,
             defectType,
+            metal,
+            shape: shapeSpec.id,
             pits,
             slashed: false,
             sprite: null,
@@ -1323,6 +1344,51 @@
           this.slabs.push(slab);
         }
         this.app.sfx.playLaunch();
+      }
+
+      traceMetalShape(ctx, shape, w, h) {
+        const hw = w * 0.5;
+        const hh = h * 0.5;
+        ctx.beginPath();
+        if (shape === 'ingot') {
+          const topHw = hw * 0.72;
+          ctx.moveTo(-topHw, -hh);
+          ctx.lineTo(topHw, -hh);
+          ctx.lineTo(hw, hh);
+          ctx.lineTo(-hw, hh);
+          ctx.closePath();
+        } else if (shape === 'hex') {
+          const r = Math.min(hw, hh);
+          for (let i = 0; i < 6; i++) {
+            const a = (i * Math.PI) / 3;
+            const px = Math.cos(a) * r;
+            const py = Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+        } else if (shape === 'ibeam') {
+          const flangeH = hh * 0.34;
+          const webHw = hw * 0.28;
+          ctx.moveTo(-hw, -hh);
+          ctx.lineTo(hw, -hh);
+          ctx.lineTo(hw, -hh + flangeH);
+          ctx.lineTo(webHw, -hh + flangeH);
+          ctx.lineTo(webHw, hh - flangeH);
+          ctx.lineTo(hw, hh - flangeH);
+          ctx.lineTo(hw, hh);
+          ctx.lineTo(-hw, hh);
+          ctx.lineTo(-hw, hh - flangeH);
+          ctx.lineTo(-webHw, hh - flangeH);
+          ctx.lineTo(-webHw, -hh + flangeH);
+          ctx.lineTo(-hw, -hh + flangeH);
+          ctx.closePath();
+        } else if (shape === 'disc') {
+          const r = Math.min(hw, hh);
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+        } else {
+          ctx.roundRect(-hw, -hh, w, h, 10);
+        }
       }
 
       bakeSlabSprite(s) {
@@ -1339,48 +1405,56 @@
         const hw = s.w / 2;
         const hh = s.h / 2;
 
-        octx.shadowColor = s.isDefective ? 'rgba(249, 115, 22, 0.75)' : 'rgba(6, 182, 212, 0.55)';
-        octx.shadowBlur = 14;
+        // Preserve RED glow/outline for defective metals and BLUE glow/outline for prime metals
+        octx.shadowColor = s.isDefective ? 'rgba(239, 68, 68, 0.85)' : 'rgba(56, 189, 248, 0.8)';
+        octx.shadowBlur = 15;
 
+        const stops = s.metal.stops;
         const grad = octx.createLinearGradient(-hw, -hh, hw, hh);
-        if (s.isDefective) {
-          grad.addColorStop(0, '#1e293b');
-          grad.addColorStop(0.5, '#475569');
-          grad.addColorStop(1, '#0f172a');
-        } else {
-          grad.addColorStop(0, '#cbd5e1');
-          grad.addColorStop(0.45, '#ffffff');
-          grad.addColorStop(0.55, '#94a3b8');
-          grad.addColorStop(1, '#e2e8f0');
-        }
+        grad.addColorStop(0, stops[0]);
+        grad.addColorStop(0.38, stops[1]);
+        grad.addColorStop(0.62, stops[2]);
+        grad.addColorStop(1, stops[3]);
 
         octx.fillStyle = grad;
-        octx.strokeStyle = s.isDefective ? '#f97316' : '#38bdf8';
-        octx.lineWidth = s.isDefective ? 3 : 2.2;
-        octx.beginPath();
-        octx.roundRect(-hw, -hh, s.w, s.h, 10);
+        octx.strokeStyle = s.isDefective ? '#ef4444' : '#38bdf8';
+        octx.lineWidth = s.isDefective ? 3.2 : 2.8;
+        this.traceMetalShape(octx, s.shape, s.w, s.h);
         octx.fill();
         octx.stroke();
         octx.shadowBlur = 0;
 
+        if (s.shape === 'disc') {
+          const r = Math.min(hw, hh);
+          octx.strokeStyle = 'rgba(15, 23, 42, 0.32)';
+          octx.lineWidth = 1.6;
+          octx.beginPath();
+          octx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+          octx.stroke();
+        }
+
         if (s.isDefective) {
-          if (s.defectType === 'EDGE CRACK') {
+          octx.save();
+          this.traceMetalShape(octx, s.shape, s.w, s.h);
+          octx.clip();
+
+          if (s.defectType === 'CRACK') {
             octx.strokeStyle = '#ef4444';
-            octx.lineWidth = 4;
+            octx.lineWidth = 4.2;
             octx.beginPath();
-            octx.moveTo(-hw, -hh * 0.2);
-            octx.lineTo(-hw * 0.38, 6);
-            octx.lineTo(-hw * 0.08, -hh * 0.32);
-            octx.lineTo(hw * 0.32, hh * 0.14);
+            octx.moveTo(-hw * 0.9, -hh * 0.25);
+            octx.lineTo(-hw * 0.3, 5);
+            octx.lineTo(0, -hh * 0.3);
+            octx.lineTo(hw * 0.42, hh * 0.2);
             octx.stroke();
-            octx.strokeStyle = '#facc15';
-            octx.lineWidth = 1.6;
+            octx.strokeStyle = '#fef08a';
+            octx.lineWidth = 1.5;
             octx.stroke();
-          } else if (s.defectType === 'SCALE PITS') {
+          } else if (s.defectType === 'PITS') {
             for (let p = 0; p < s.pits.length; p++) {
               const pit = s.pits[p];
               octx.fillStyle = '#090d16';
-              octx.strokeStyle = '#f97316';
+              octx.strokeStyle = '#ef4444';
               octx.lineWidth = 1.8;
               octx.beginPath();
               octx.arc(pit.rx, pit.ry, pit.r, 0, Math.PI * 2);
@@ -1393,31 +1467,14 @@
               const pit = s.pits[p];
               octx.fillStyle = '#020617';
               octx.strokeStyle = '#ef4444';
-              octx.lineWidth = 2.2;
+              octx.lineWidth = 2.4;
               octx.beginPath();
               octx.arc(pit.rx, pit.ry, pit.r + 3, 0, Math.PI * 2);
               octx.fill();
               octx.stroke();
             }
           }
-
-          octx.fillStyle = 'rgba(11, 15, 23, 0.9)';
-          octx.beginPath();
-          octx.roundRect(-hw + 6, hh - 20, s.w - 12, 16, 4);
-          octx.fill();
-          octx.fillStyle = '#facc15';
-          octx.font = '700 10px "Plus Jakarta Sans", sans-serif';
-          octx.textAlign = 'center';
-          octx.fillText(s.defectType, 0, hh - 8.5);
-        } else {
-          octx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-          octx.beginPath();
-          octx.roundRect(-hw + 10, -10, s.w - 20, 20, 5);
-          octx.fill();
-          octx.fillStyle = '#38bdf8';
-          octx.font = '700 11px "Plus Jakarta Sans", sans-serif';
-          octx.textAlign = 'center';
-          octx.fillText('PRIME OK', 0, 4);
+          octx.restore();
         }
 
         s.sprite = off;
@@ -1474,23 +1531,27 @@
               this.combo = Math.min(this.combo + 1, 5);
               this.app.sfx.playSlice(this.combo);
               const isMob = this.app.tracker.isMobile;
-              this.spawnSparks(s.x, s.y, '#f97316', isMob ? 14 : 24);
+              this.spawnSparks(s.x, s.y, '#ef4444', isMob ? 14 : 24);
               this.spawnSparks(s.x, s.y, '#facc15', isMob ? 8 : 14);
-              this.addFloatText(s.x, s.y - 20, `${s.defectType} +${pts}`, '#22c55e');
+              this.addFloatText(s.x, s.y - 20, `${s.metal.name.toUpperCase()} +${pts}`, '#22c55e');
 
-              // Split cleanly into TWO rotating halves flying apart with gravity
+              // Split the baked metal sprite cleanly into TWO rotating halves
               [-1, 1].forEach((dir) => {
                 this.halves.push({
-                  x: s.x + dir * 12,
+                  x: s.x + dir * 10,
                   y: s.y,
                   vx: s.vx * 0.5 + dir * 155,
                   vy: Math.min(s.vy * 0.4, -120) - 60,
                   gravity: s.gravity,
-                  w: s.w * 0.48,
-                  h: s.h,
                   angle: s.angle + dir * 0.25,
                   vAngle: dir * 6.5,
-                  life: 1.15
+                  life: 1.15,
+                  side: dir,
+                  sprite: s.sprite,
+                  spriteW: s.spriteW,
+                  spriteH: s.spriteH,
+                  spriteHalfW: s.spriteHalfW,
+                  spriteHalfH: s.spriteHalfH
                 });
               });
             } else {
@@ -1640,21 +1701,23 @@
         // Transparent canvas so live mirrored webcam shines through!
         ctx.clearRect(0, 0, w, h);
 
-        // 1. Split Halves
+        // 1. Split Halves (sliced directly from each metal's baked sprite)
         if (this.halves.length > 0) {
-          ctx.fillStyle = '#334155';
-          ctx.strokeStyle = '#f97316';
-          ctx.lineWidth = 2.5;
           for (let i = 0; i < this.halves.length; i++) {
             const hf = this.halves[i];
+            const sp = hf.sprite;
+            const sw = sp.width * 0.5;
             ctx.save();
             ctx.globalAlpha = Math.max(0, hf.life);
             ctx.translate(hf.x, hf.y);
             ctx.rotate(hf.angle);
-            ctx.beginPath();
-            ctx.roundRect(-hf.w / 2, -hf.h / 2, hf.w, hf.h, 6);
-            ctx.fill();
-            ctx.stroke();
+            ctx.drawImage(
+              sp,
+              hf.side < 0 ? 0 : sw, 0,
+              sw, sp.height,
+              hf.side < 0 ? -hf.spriteHalfW : 0, -hf.spriteHalfH,
+              hf.spriteHalfW, hf.spriteH
+            );
             ctx.restore();
           }
         }
