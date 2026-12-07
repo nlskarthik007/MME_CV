@@ -228,7 +228,19 @@
     }
 
     .intro-emblem {
-      animation: emblemReveal 0.85s var(--ease-out-expo) 0.08s both;
+      animation: emblemReveal 0.95s var(--ease-out-expo) 0.06s both;
+    }
+    .intro-logo-mask {
+      -webkit-mask-image: radial-gradient(circle, #000 65%, transparent 97%);
+      mask-image: radial-gradient(circle, #000 65%, transparent 97%);
+    }
+    @keyframes logoSheen {
+      0% { opacity: 0; transform: translateX(-130%) rotate(18deg); }
+      30% { opacity: 0.55; }
+      100% { opacity: 0; transform: translateX(130%) rotate(18deg); }
+    }
+    .intro-sheen {
+      animation: logoSheen 1.4s var(--ease-out-expo) 0.45s both;
     }
     .intro-orbit {
       animation: ringOrbit 18s linear infinite;
@@ -312,30 +324,26 @@
 
   <!-- ==================== 0. OPENING MOTION SPLASH ==================== -->
   <div id="intro-splash" class="fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center cursor-pointer select-none">
-    <div class="relative flex items-center justify-center mb-6 intro-emblem">
+    <div class="relative flex items-center justify-center mb-5 intro-emblem">
+      <!-- Soft Ambient Gold Aura -->
+      <div class="absolute w-52 h-52 sm:w-64 sm:h-64 rounded-full bg-amber-500/15 blur-2xl pointer-events-none"></div>
       <!-- Slow Orbital Gold Ring -->
-      <svg class="w-28 h-28 sm:w-32 sm:h-32 intro-orbit text-amber-400/35" viewBox="0 0 120 120" fill="none">
-        <circle cx="60" cy="60" r="56" stroke="currentColor" stroke-width="1" stroke-dasharray="6 6" />
-        <circle cx="60" cy="4" r="2.5" fill="#fde68a" />
-        <circle cx="60" cy="116" r="2.5" fill="#22d3ee" />
+      <svg class="w-48 h-48 sm:w-60 sm:h-60 intro-orbit text-amber-400/35" viewBox="0 0 120 120" fill="none">
+        <circle cx="60" cy="60" r="57" stroke="currentColor" stroke-width="0.9" stroke-dasharray="5 5" />
+        <circle cx="60" cy="3" r="2.2" fill="#fde68a" />
+        <circle cx="60" cy="117" r="2.2" fill="#22d3ee" />
       </svg>
-      <!-- Trefoil MME Gold Crest -->
+      <!-- Official Department Logo -->
       <div class="absolute inset-0 flex items-center justify-center">
-        <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-slate-900/90 border border-amber-400/50 shadow-[0_0_40px_rgba(234,179,8,0.22)] flex items-center justify-center">
-          <svg class="w-11 h-11 sm:w-12 sm:h-12" viewBox="0 0 48 48" fill="none">
-            <defs>
-              <linearGradient id="crestGold" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#fef08a" />
-                <stop offset="50%" stop-color="#f59e0b" />
-                <stop offset="100%" stop-color="#fde68a" />
-              </linearGradient>
-            </defs>
-            <circle cx="24" cy="14" r="7.5" stroke="url(#crestGold)" stroke-width="1.8" />
-            <circle cx="15.5" cy="30" r="7.5" stroke="url(#crestGold)" stroke-width="1.8" />
-            <circle cx="32.5" cy="30" r="7.5" stroke="url(#crestGold)" stroke-width="1.8" />
-            <circle cx="24" cy="24" r="3" fill="url(#crestGold)" />
-            <path d="M24 9v10M12 27.5l8.5 5M36 27.5l-8.5 5" stroke="url(#crestGold)" stroke-width="1.3" stroke-linecap="round" opacity="0.85" />
-          </svg>
+        <div class="relative w-40 h-40 sm:w-52 sm:h-52 rounded-full overflow-hidden intro-logo-mask">
+          <img
+            src="./mme-logo.jpg"
+            alt="Department of Metallurgical and Materials Engineering, NIT Andhra Pradesh"
+            fetchpriority="high"
+            decoding="async"
+            class="w-full h-full object-contain mix-blend-lighten drop-shadow-[0_0_24px_rgba(234,179,8,0.28)]"
+          />
+          <div class="intro-sheen absolute inset-y-0 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-amber-200/35 to-transparent pointer-events-none"></div>
         </div>
       </div>
     </div>
@@ -2496,7 +2504,7 @@
         };
 
         splash.addEventListener('click', dismiss, { once: true });
-        setTimeout(dismiss, 1650);
+        setTimeout(dismiss, 2200);
       }
 
       bindUIEvents() {
