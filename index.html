@@ -477,7 +477,7 @@
       </div>
       <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white mb-2">Activate AR Hand Tracking</h1>
       <p id="camera-gate-msg" class="text-slate-300 text-xs sm:text-sm leading-relaxed mb-5">
-        Experience an interactive materials science studio powered by real-time computer vision. Enable camera access to inspect and slice defective metals or assemble 3D crystal unit cells in mid-air.
+        Experience an interactive materials science studio powered by real-time computer vision. Enable camera access to inspect and slice defective metals in mid-air.
       </p>
       <div id="camera-error-box" class="hidden mb-4 p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-red-200 text-xs text-left leading-relaxed"></div>
       <button id="btn-enable-camera" class="btn-gold w-full py-3.5 rounded-xl font-display font-bold text-base sm:text-lg tracking-wide uppercase cursor-pointer">
@@ -505,9 +505,9 @@
         </p>
       </div>
 
-      <!-- 2-Card Launcher Grid -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-6 w-full mb-5 sm:mb-6">
-        <!-- Card 1: Rolling Mill Ninja -->
+      <!-- Single Centered Game Launcher Card -->
+      <div class="w-full max-w-xl mb-5 sm:mb-6">
+        <!-- Rolling Mill Ninja -->
         <div class="stagger-item stagger-2 hub-card iron-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between mb-3">
@@ -523,35 +523,13 @@
             Launch Rolling Mill Ninja
           </button>
         </div>
-
-        <!-- Card 2: Lattice Architect -->
-        <div class="stagger-item stagger-3 hub-card iron-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-3">
-              <span class="px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 text-[11px] font-semibold uppercase tracking-wider">75s Crystallography</span>
-              <span class="text-xs font-semibold text-amber-300 font-display">Best: <span id="hub-best-lattice">0</span></span>
-            </div>
-            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-2">Lattice Architect</h2>
-            <p class="text-slate-300 text-xs sm:text-sm leading-relaxed mb-5">
-              Pinch your thumb and index finger to pick <strong class="text-sky-300 font-semibold">Fe, Ti &amp; C</strong> atoms from the trays and snap them into 3D BCC, FCC, HCP, and Cementite unit cells using either hand.
-            </p>
-          </div>
-          <button id="btn-launch-lattice" class="btn-navy w-full py-3.5 rounded-xl font-display font-bold text-base sm:text-lg tracking-wide uppercase cursor-pointer">
-            Launch Lattice Architect
-          </button>
-        </div>
       </div>
 
       <!-- Compact Top-5 Leaderboard Panel -->
-      <div class="stagger-item stagger-4 iron-panel rounded-3xl p-4 sm:p-5 w-full max-w-2xl">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div class="flex items-center gap-1.5 bg-black/75 p-1 rounded-xl border border-amber-400/20">
-            <button id="tab-lb-ninja" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-amber-500/20 text-amber-200 border border-amber-400/40">
-              Rolling Mill Ninja
-            </button>
-            <button id="tab-lb-lattice" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-400 hover:text-slate-200">
-              Lattice Architect
-            </button>
+      <div class="stagger-item stagger-3 iron-panel rounded-3xl p-4 sm:p-5 w-full max-w-xl">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="text-xs font-semibold uppercase tracking-wider text-amber-200 font-display">
+            Top 5 Leaderboard
           </div>
           <button id="btn-clear-lb" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-red-400 hover:bg-red-500/10 border border-slate-800 transition cursor-pointer">
             Clear Scores
@@ -586,17 +564,10 @@
         </div>
       </div>
 
-      <!-- Right HUD: Strikes (Ninja) OR Atom Progress (Lattice) -->
+      <!-- Right HUD: Strikes -->
       <div class="iron-panel px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl text-right">
         <div id="hud-right-label" class="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-medium">Strikes</div>
         <div id="hud-right-val" class="font-display font-bold text-lg sm:text-2xl leading-none text-red-400 flex items-center justify-end gap-0.5 sm:gap-1 mt-0.5"></div>
-      </div>
-    </div>
-
-    <!-- Lattice Fact Pill -->
-    <div id="lattice-fact-bar" class="hidden justify-center">
-      <div id="lattice-fact-pill" class="iron-panel px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-[10.5px] sm:text-xs text-cyan-200 border border-cyan-500/30 text-center max-w-xl leading-snug">
-        Pinch an atom from the side tray and snap it into a pulsing lattice site.
       </div>
     </div>
   </section>
@@ -784,49 +755,6 @@
           gain.connect(this.ctx.destination);
           osc.start(now);
           osc.stop(now + 0.15);
-        } catch (err) {}
-      }
-
-      playMagnetLock(step = 1) {
-        if (this.muted) return;
-        this.unlock();
-        if (!this.ctx) return;
-        try {
-          const now = this.ctx.currentTime;
-          const freq = 520 + Math.min(step * 55, 420);
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now);
-          osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.14);
-          gain.gain.setValueAtTime(0.13, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-          osc.connect(gain);
-          gain.connect(this.ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.23);
-        } catch (err) {}
-      }
-
-      playLevelComplete() {
-        if (this.muted) return;
-        this.unlock();
-        if (!this.ctx) return;
-        try {
-          const notes = [523.25, 659.25, 783.99, 1046.5];
-          notes.forEach((n, i) => {
-            const now = this.ctx.currentTime + i * 0.08;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(n, now);
-            gain.gain.setValueAtTime(0.13, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.25);
-          });
         } catch (err) {}
       }
 
@@ -1905,667 +1833,7 @@
     }
 
     // =========================================================================
-    // 5. GAME 2: LATTICE ARCHITECT (3D AR Unit Cell Sprint over Live Webcam)
-    // =========================================================================
-    const LATTICE_LEVELS = [
-      {
-        name: 'BCC (α-Iron)',
-        fact: 'Body-Centered Cubic: Pinch Iron (Fe) atoms into the corners & center.',
-        edges: [
-          [[-1,-1,-1],[1,-1,-1]], [[1,-1,-1],[1,1,-1]], [[1,1,-1],[-1,1,-1]], [[-1,1,-1],[-1,-1,-1]],
-          [[-1,-1,1],[1,-1,1]], [[1,-1,1],[1,1,1]], [[1,1,1],[-1,1,1]], [[-1,1,1],[-1,-1,1]],
-          [[-1,-1,-1],[-1,-1,1]], [[1,-1,-1],[1,-1,1]], [[1,1,-1],[1,1,1]], [[-1,1,-1],[-1,1,1]]
-        ],
-        fixed: [
-          { x: -1, y: -1, z: -1, el: 'Fe' }, { x:  1, y: -1, z: -1, el: 'Fe' },
-          { x: -1, y:  1, z: -1, el: 'Fe' }, { x:  1, y:  1, z: -1, el: 'Fe' }
-        ],
-        targets: [
-          { x:  0, y:  0, z:  0, el: 'Fe' },
-          { x: -1, y: -1, z:  1, el: 'Fe' },
-          { x:  1, y: -1, z:  1, el: 'Fe' },
-          { x: -1, y:  1, z:  1, el: 'Fe' },
-          { x:  1, y:  1, z:  1, el: 'Fe' }
-        ]
-      },
-      {
-        name: 'FCC (γ-Iron)',
-        fact: 'Face-Centered Cubic: Snap Iron (Fe) atoms onto all 6 cube faces.',
-        edges: [
-          [[-1,-1,-1],[1,-1,-1]], [[1,-1,-1],[1,1,-1]], [[1,1,-1],[-1,1,-1]], [[-1,1,-1],[-1,-1,-1]],
-          [[-1,-1,1],[1,-1,1]], [[1,-1,1],[1,1,1]], [[1,1,1],[-1,1,1]], [[-1,1,1],[-1,-1,1]],
-          [[-1,-1,-1],[-1,-1,1]], [[1,-1,-1],[1,-1,1]], [[1,1,-1],[1,1,1]], [[-1,1,-1],[-1,1,1]]
-        ],
-        fixed: [
-          { x: -1, y: -1, z: -1, el: 'Fe' }, { x:  1, y: -1, z: -1, el: 'Fe' },
-          { x: -1, y:  1, z: -1, el: 'Fe' }, { x:  1, y:  1, z: -1, el: 'Fe' },
-          { x: -1, y: -1, z:  1, el: 'Fe' }, { x:  1, y: -1, z:  1, el: 'Fe' },
-          { x: -1, y:  1, z:  1, el: 'Fe' }, { x:  1, y:  1, z:  1, el: 'Fe' }
-        ],
-        targets: [
-          { x:  0, y:  0, z:  1, el: 'Fe' }, { x:  0, y:  0, z: -1, el: 'Fe' },
-          { x:  1, y:  0, z:  0, el: 'Fe' }, { x: -1, y:  0, z:  0, el: 'Fe' },
-          { x:  0, y:  1, z:  0, el: 'Fe' }, { x:  0, y: -1, z:  0, el: 'Fe' }
-        ]
-      },
-      {
-        name: 'HCP (Titanium)',
-        fact: 'Hexagonal Close-Packed: Snap Titanium (Ti) atoms into mid-plane & cap centers.',
-        edges: (() => {
-          const e = [];
-          for (let i = 0; i < 6; i++) {
-            const a1 = (i * Math.PI) / 3;
-            const a2 = ((i + 1) * Math.PI) / 3;
-            const x1 = Math.cos(a1) * 1.15, z1 = Math.sin(a1) * 1.15;
-            const x2 = Math.cos(a2) * 1.15, z2 = Math.sin(a2) * 1.15;
-            e.push([[x1, -1, z1], [x2, -1, z2]]);
-            e.push([[x1,  1, z1], [x2,  1, z2]]);
-            e.push([[x1, -1, z1], [x1,  1, z1]]);
-          }
-          return e;
-        })(),
-        fixed: (() => {
-          const f = [];
-          for (let i = 0; i < 6; i++) {
-            const a = (i * Math.PI) / 3;
-            const x = Math.cos(a) * 1.15, z = Math.sin(a) * 1.15;
-            f.push({ x, y: -1, z, el: 'Ti' });
-            f.push({ x, y:  1, z, el: 'Ti' });
-          }
-          return f;
-        })(),
-        targets: [
-          { x:  0,    y: -1, z:  0,    el: 'Ti' },
-          { x:  0,    y:  1, z:  0,    el: 'Ti' },
-          { x:  0.55, y:  0, z:  0.32, el: 'Ti' },
-          { x: -0.55, y:  0, z:  0.32, el: 'Ti' },
-          { x:  0,    y:  0, z: -0.62, el: 'Ti' }
-        ]
-      },
-      {
-        name: 'Cementite / Fe-C',
-        fact: 'Interstitial Steel: Pinch glowing Carbon (C) atoms into octahedral sites!',
-        edges: [
-          [[-1,-1,-1],[1,-1,-1]], [[1,-1,-1],[1,1,-1]], [[1,1,-1],[-1,1,-1]], [[-1,1,-1],[-1,-1,-1]],
-          [[-1,-1,1],[1,-1,1]], [[1,-1,1],[1,1,1]], [[1,1,1],[-1,1,1]], [[-1,1,1],[-1,-1,1]],
-          [[-1,-1,-1],[-1,-1,1]], [[1,-1,-1],[1,-1,1]], [[1,1,-1],[1,1,1]], [[-1,1,-1],[-1,1,1]]
-        ],
-        fixed: [
-          { x: -1, y: -1, z: -1, el: 'Fe' }, { x:  1, y: -1, z: -1, el: 'Fe' },
-          { x: -1, y:  1, z: -1, el: 'Fe' }, { x:  1, y:  1, z: -1, el: 'Fe' },
-          { x: -1, y: -1, z:  1, el: 'Fe' }, { x:  1, y: -1, z:  1, el: 'Fe' },
-          { x: -1, y:  1, z:  1, el: 'Fe' }, { x:  1, y:  1, z:  1, el: 'Fe' }
-        ],
-        targets: [
-          { x:  0, y:  0, z:  0, el: 'C' },
-          { x:  0, y: -1, z:  1, el: 'C' },
-          { x:  1, y:  0, z:  1, el: 'C' },
-          { x: -1, y:  0, z: -1, el: 'C' }
-        ]
-      }
-    ];
-
-    const ELEMENT_STYLE = {
-      Fe: { color: '#06b6d4', fixedColor: '#94a3b8', r: 20, label: 'Fe' },
-      Ti: { color: '#a78bfa', fixedColor: '#94a3b8', r: 19, label: 'Ti' },
-      C:  { color: '#f97316', fixedColor: '#facc15', r: 15, label: 'C' }
-    };
-
-    class LatticeArchitectGame {
-      constructor(app) {
-        this.app = app;
-        this.duration = 75;
-        this.timeLeft = 75;
-        this.score = 0;
-        this.streak = 0;
-        this.levelIdx = 0;
-        this.structuresBuilt = 0;
-
-        // Fixed stable isometric 3D viewing angle
-        this.yaw = 0.55;
-        this.pitch = 0.36;
-
-        // Pinch-held atom state (supports grabbing with either hand)
-        this.heldHandId = null;
-        this.heldEl = null;
-        this.heldPos = { x: 0, y: 0 };
-
-        this.pulse = 0;
-        this.levelTransitionTimer = 0;
-        this.particles = [];
-        this.floatTexts = [];
-
-        // Pre-baked offscreen caches for 60fps zero-gradient rendering
-        this.sphereSprites = {};
-        this.bakeSphereSprites();
-        this.haloSprite = null;
-        this.haloW = 0;
-        this.haloH = 0;
-        this.haloR = 0;
-
-        // Pre-allocated projection & node sort buffers
-        this._projTmp = { sx: 0, sy: 0, z: 0, persp: 1 };
-        this._projTmpB = { sx: 0, sy: 0, z: 0, persp: 1 };
-        this._nodes = [];
-        this._trays = [
-          { el: 'Fe', cx: 0, cy: 0, r: 26, title: 'IRON' },
-          { el: 'Ti', cx: 0, cy: 0, r: 26, title: 'TITANIUM' },
-          { el: 'C',  cx: 0, cy: 0, r: 26, title: 'CARBON' }
-        ];
-
-        this.loadLevel(0);
-      }
-
-      bakeSphereSprites() {
-        const size = 96;
-        const half = size * 0.5;
-        const r = 44;
-        for (const el of Object.keys(ELEMENT_STYLE)) {
-          const st = ELEMENT_STYLE[el];
-          for (const fixed of [false, true]) {
-            const key = fixed ? `${el}_fixed` : el;
-            const col = fixed ? st.fixedColor : st.color;
-            const off = document.createElement('canvas');
-            off.width = size;
-            off.height = size;
-            const octx = off.getContext('2d');
-            const grad = octx.createRadialGradient(half - r * 0.35, half - r * 0.35, r * 0.1, half, half, r);
-            grad.addColorStop(0, '#ffffff');
-            grad.addColorStop(0.35, col);
-            grad.addColorStop(1, '#0f172a');
-            octx.fillStyle = grad;
-            octx.beginPath();
-            octx.arc(half, half, r, 0, Math.PI * 2);
-            octx.fill();
-
-            octx.fillStyle = '#0b0f17';
-            octx.font = `700 ${Math.round(r * 0.72)}px Outfit, sans-serif`;
-            octx.textAlign = 'center';
-            octx.textBaseline = 'middle';
-            octx.fillText(st.label, half, half + 2);
-            this.sphereSprites[key] = off;
-          }
-        }
-      }
-
-      getCrystalLayout(w, h) {
-        const isCompactPortrait = w < h && w < 700;
-        if (isCompactPortrait) {
-          return {
-            isCompactPortrait: true,
-            centerY: h * 0.46,
-            scale: Math.min(w * 0.22, h * 0.155),
-            haloR: Math.min(w * 0.36, h * 0.24),
-            nodeScale: Math.max(0.82, Math.min(1, w / 430))
-          };
-        }
-        return {
-          isCompactPortrait: false,
-          centerY: h * 0.52,
-          scale: Math.min(w, h) * 0.21,
-          haloR: Math.min(w, h) * 0.33,
-          nodeScale: 1
-        };
-      }
-
-      ensureHaloSprite(w, h) {
-        if (this.haloSprite && this.haloW === w && this.haloH === h) return;
-        this.haloW = w;
-        this.haloH = h;
-        const haloR = this.getCrystalLayout(w, h).haloR;
-        this.haloR = haloR;
-        const size = Math.ceil(haloR * 2) + 4;
-        const half = size * 0.5;
-        const off = document.createElement('canvas');
-        off.width = size;
-        off.height = size;
-        const octx = off.getContext('2d');
-        const haloGrad = octx.createRadialGradient(half, half, haloR * 0.1, half, half, haloR);
-        haloGrad.addColorStop(0, 'rgba(11, 15, 23, 0.58)');
-        haloGrad.addColorStop(0.75, 'rgba(11, 15, 23, 0.32)');
-        haloGrad.addColorStop(1, 'rgba(11, 15, 23, 0)');
-        octx.fillStyle = haloGrad;
-        octx.beginPath();
-        octx.arc(half, half, haloR, 0, Math.PI * 2);
-        octx.fill();
-        this.haloSprite = off;
-      }
-
-      loadLevel(idx) {
-        this.levelIdx = idx % LATTICE_LEVELS.length;
-        const tpl = LATTICE_LEVELS[this.levelIdx];
-        this.level = {
-          name: tpl.name,
-          fact: tpl.fact,
-          edges: tpl.edges,
-          fixed: tpl.fixed,
-          targets: tpl.targets.map((t) => ({ ...t, filled: false }))
-        };
-
-        const needed = tpl.fixed.length + tpl.targets.length;
-        while (this._nodes.length < needed) {
-          this._nodes.push({ kind: 'fixed', el: 'Fe', filled: false, sx: 0, sy: 0, z: 0, persp: 1 });
-        }
-      }
-
-      getHUDState() {
-        let filled = 0;
-        const targets = this.level.targets;
-        for (let i = 0; i < targets.length; i++) {
-          if (targets[i].filled) filled++;
-        }
-        return {
-          score: this.score,
-          subLabel: 'Structure',
-          subVal: this.level.name,
-          subColor: 'text-cyan-300',
-          timerLabel: '3D AR SPRINT',
-          timeLeft: this.timeLeft,
-          duration: this.duration,
-          rightLabel: 'Atoms',
-          rightText: `${filled} / ${targets.length}`,
-          fact: this.level.fact,
-          mode: 'lattice'
-        };
-      }
-
-      // Floating side trays on desktop/landscape, bottom ergonomic dock on mobile portrait
-      getSideTrays(w, h) {
-        const { isCompactPortrait } = this.getCrystalLayout(w, h);
-        if (isCompactPortrait) {
-          const trayY = h - 76;
-          this._trays[0].cx = w * 0.22;
-          this._trays[0].cy = trayY;
-          this._trays[0].r = 22;
-          this._trays[1].cx = w * 0.50;
-          this._trays[1].cy = trayY;
-          this._trays[1].r = 22;
-          this._trays[2].cx = w * 0.78;
-          this._trays[2].cy = trayY;
-          this._trays[2].r = 22;
-          return this._trays;
-        }
-        const padX = Math.max(46, Math.min(76, w * 0.08));
-        const midY = h * 0.54;
-        this._trays[0].cx = padX;
-        this._trays[0].cy = midY - 46;
-        this._trays[0].r = 26;
-        this._trays[1].cx = padX;
-        this._trays[1].cy = midY + 46;
-        this._trays[1].r = 26;
-        this._trays[2].cx = w - padX;
-        this._trays[2].cy = midY;
-        this._trays[2].r = 26;
-        return this._trays;
-      }
-
-      projectInto(x, y, z, w, centerY, cosY, sinY, cosX, sinX, scale, out) {
-        const x1 = x * cosY - z * sinY;
-        const z1 = x * sinY + z * cosY;
-        const y2 = y * cosX - z1 * sinX;
-        const z2 = y * sinX + z1 * cosX;
-        const fov = 4.4;
-        const persp = fov / (fov + z2 + 1.6);
-        out.sx = w * 0.5 + x1 * scale * persp;
-        out.sy = centerY + y2 * scale * persp;
-        out.z = z2;
-        out.persp = persp;
-      }
-
-      project(x, y, z, w, h) {
-        const out = { sx: 0, sy: 0, z: 0, persp: 1 };
-        const layout = this.getCrystalLayout(w, h);
-        this.projectInto(
-          x, y, z, w, layout.centerY,
-          Math.cos(this.yaw), Math.sin(this.yaw),
-          Math.cos(this.pitch), Math.sin(this.pitch),
-          layout.scale,
-          out
-        );
-        return out;
-      }
-
-      spawnBurst(x, y, color) {
-        const count = this.app.tracker.isMobile ? 12 : 20;
-        for (let i = 0; i < count; i++) {
-          const ang = Math.random() * Math.PI * 2;
-          const spd = 70 + Math.random() * 190;
-          this.particles.push({
-            x, y,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd,
-            life: 0.55,
-            color
-          });
-        }
-      }
-
-      addFloatText(x, y, text, color) {
-        this.floatTexts.push({ x, y, text, color, life: 1.15 });
-      }
-
-      trySnap(px, py, w, h) {
-        if (!this.heldEl || this.levelTransitionTimer > 0) return false;
-        let best = null;
-        let bestDist = 64; // Generous magnetic snap radius for smooth AR feel
-
-        for (const t of this.level.targets) {
-          if (t.filled || t.el !== this.heldEl) continue;
-          const proj = this.project(t.x, t.y, t.z, w, h);
-          const d = Math.hypot(px - proj.sx, py - proj.sy);
-          if (d < bestDist) {
-            bestDist = d;
-            best = { target: t, proj };
-          }
-        }
-
-        if (best) {
-          best.target.filled = true;
-          this.streak++;
-          const pts = 100 + Math.min(this.streak * 20, 100);
-          this.score += pts;
-          const filled = this.level.targets.filter((t) => t.filled).length;
-          this.app.sfx.playMagnetLock(filled);
-          this.spawnBurst(best.proj.sx, best.proj.sy, ELEMENT_STYLE[best.target.el].color);
-          this.addFloatText(best.proj.sx, best.proj.sy - 22, `${best.target.el} LOCKED +${pts}`, '#22c55e');
-
-          if (filled === this.level.targets.length) {
-            this.structuresBuilt++;
-            this.score += 250;
-            this.timeLeft = Math.min(this.duration, this.timeLeft + 10);
-            this.app.sfx.playLevelComplete();
-            this.addFloatText(w / 2, h * 0.25, `${this.level.name} COMPLETE! +250 & +10s`, '#facc15');
-            this.levelTransitionTimer = 0.8;
-          }
-          return true;
-        }
-        return false;
-      }
-
-      update(dt, w, h, tracker) {
-        this.pulse += dt * 4.2;
-
-        if (this.levelTransitionTimer > 0) {
-          this.levelTransitionTimer -= dt;
-          if (this.levelTransitionTimer <= 0) {
-            this.loadLevel(this.levelIdx + 1);
-          }
-        } else {
-          this.timeLeft = Math.max(0, this.timeLeft - dt);
-        }
-
-        const hands = tracker.getActiveHands(w, h);
-        const trays = this.getSideTrays(w, h);
-
-        // Handle Pinch-and-Drag Atom Grabbing
-        if (this.heldHandId !== null) {
-          const holder = hands.find((hd) => hd.id === this.heldHandId);
-          if (!holder) {
-            this.heldHandId = null;
-            this.heldEl = null;
-          } else {
-            this.heldPos = { x: holder.pinch.x, y: holder.pinch.y };
-            if (this.trySnap(holder.pinch.x, holder.pinch.y, w, h)) {
-              this.heldHandId = null;
-              this.heldEl = null;
-            } else if (!holder.pinching) {
-              // Released pinch
-              this.trySnap(holder.pinch.x, holder.pinch.y, w, h);
-              this.heldHandId = null;
-              this.heldEl = null;
-            }
-          }
-        } else {
-          // Check if any hand just started pinching over a side tray atom
-          for (const hd of hands) {
-            if (hd.pinching && !hd.prevPinching) {
-              for (const tr of trays) {
-                if (Math.hypot(hd.pinch.x - tr.cx, hd.pinch.y - tr.cy) <= tr.r + 36) {
-                  this.heldHandId = hd.id;
-                  this.heldEl = tr.el;
-                  this.heldPos = { x: hd.pinch.x, y: hd.pinch.y };
-                  break;
-                }
-              }
-              if (this.heldEl) break;
-            }
-          }
-        }
-
-        // Particles & float texts
-        for (let i = this.particles.length - 1; i >= 0; i--) {
-          const p = this.particles[i];
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.life -= dt;
-          if (p.life <= 0) {
-            this.particles[i] = this.particles[this.particles.length - 1];
-            this.particles.pop();
-          }
-        }
-        for (let i = this.floatTexts.length - 1; i >= 0; i--) {
-          const ft = this.floatTexts[i];
-          ft.y -= 44 * dt;
-          ft.life -= dt;
-          if (ft.life <= 0) this.floatTexts.splice(i, 1);
-        }
-
-        if (this.timeLeft <= 0) {
-          this.app.endGame('lattice', this.score, '75-Second Crystallography Sprint Complete!', 'Cells Built', `${this.structuresBuilt}`);
-        }
-      }
-
-      drawSphere(ctx, x, y, r, el, isFixed = false) {
-        const sprite = this.sphereSprites[isFixed ? `${el}_fixed` : el] || this.sphereSprites.Fe;
-        ctx.drawImage(sprite, x - r, y - r, r * 2, r * 2);
-      }
-
-      draw(ctx, w, h, tracker) {
-        ctx.clearRect(0, 0, w, h);
-
-        // 1. Cached Translucent Circular AR Halo behind 3D Crystal
-        const layout = this.getCrystalLayout(w, h);
-        const centerY = layout.centerY;
-        const scale = layout.scale;
-        const nodeScale = layout.nodeScale;
-
-        this.ensureHaloSprite(w, h);
-        const hs = this.haloSprite.width;
-        ctx.drawImage(this.haloSprite, w * 0.5 - hs * 0.5, centerY - hs * 0.5);
-
-        // Precompute trig once per frame for all 3D projections
-        const cosY = Math.cos(this.yaw), sinY = Math.sin(this.yaw);
-        const cosX = Math.cos(this.pitch), sinX = Math.sin(this.pitch);
-
-        // 2. 3D Wireframe Lattice Edges (single batched path)
-        ctx.strokeStyle = 'rgba(34, 211, 238, 0.6)';
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        const edges = this.level.edges;
-        for (let i = 0; i < edges.length; i++) {
-          const p1 = edges[i][0];
-          const p2 = edges[i][1];
-          this.projectInto(p1[0], p1[1], p1[2], w, centerY, cosY, sinY, cosX, sinX, scale, this._projTmp);
-          this.projectInto(p2[0], p2[1], p2[2], w, centerY, cosY, sinY, cosX, sinX, scale, this._projTmpB);
-          ctx.moveTo(this._projTmp.sx, this._projTmp.sy);
-          ctx.lineTo(this._projTmpB.sx, this._projTmpB.sy);
-        }
-        ctx.stroke();
-
-        // 3. Depth-Sorted Fixed Atoms & Target Sockets (zero object allocation)
-        const fixed = this.level.fixed;
-        const targets = this.level.targets;
-        const totalNodes = fixed.length + targets.length;
-        let idx = 0;
-        let neededEl = null;
-
-        for (let i = 0; i < fixed.length; i++) {
-          const f = fixed[i];
-          const node = this._nodes[idx++];
-          node.kind = 'fixed';
-          node.el = f.el;
-          node.filled = true;
-          this.projectInto(f.x, f.y, f.z, w, centerY, cosY, sinY, cosX, sinX, scale, node);
-        }
-        for (let i = 0; i < targets.length; i++) {
-          const t = targets[i];
-          if (!t.filled && !neededEl) neededEl = t.el;
-          const node = this._nodes[idx++];
-          node.kind = 'target';
-          node.el = t.el;
-          node.filled = t.filled;
-          this.projectInto(t.x, t.y, t.z, w, centerY, cosY, sinY, cosX, sinX, scale, node);
-        }
-
-        // In-place insertion sort on this._nodes[0..totalNodes-1] (zero allocation)
-        const nodes = this._nodes;
-        for (let i = 1; i < totalNodes; i++) {
-          const cur = nodes[i];
-          let j = i - 1;
-          while (j >= 0 && nodes[j].z < cur.z) {
-            nodes[j + 1] = nodes[j];
-            j--;
-          }
-          nodes[j + 1] = cur;
-        }
-
-        const pulseScale = 1 + Math.sin(this.pulse) * 0.16;
-        for (let i = 0; i < totalNodes; i++) {
-          const n = nodes[i];
-          const st = ELEMENT_STYLE[n.el] || ELEMENT_STYLE.Fe;
-          if (n.kind === 'fixed') {
-            this.drawSphere(ctx, n.sx, n.sy, (st.r - 3) * n.persp * nodeScale, n.el, true);
-          } else if (n.filled) {
-            this.drawSphere(ctx, n.sx, n.sy, st.r * n.persp * nodeScale, n.el, false);
-          } else {
-            const r = st.r * n.persp * nodeScale * pulseScale;
-            ctx.fillStyle = 'rgba(6, 182, 212, 0.18)';
-            ctx.beginPath();
-            ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.strokeStyle = st.color;
-            ctx.globalAlpha = 0.25;
-            ctx.lineWidth = 7;
-            ctx.beginPath();
-            ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
-            ctx.stroke();
-
-            ctx.globalAlpha = 1;
-            ctx.lineWidth = 2.8;
-            ctx.setLineDash([6, 4]);
-            ctx.beginPath();
-            ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.setLineDash([]);
-          }
-        }
-
-        // 4. Floating Side Atom Trays (Left: Fe & Ti, Right: C)
-        const trays = this.getSideTrays(w, h);
-        ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        for (let i = 0; i < trays.length; i++) {
-          const tr = trays[i];
-          const st = ELEMENT_STYLE[tr.el];
-          const isNeeded = tr.el === neededEl;
-
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-          ctx.beginPath();
-          ctx.arc(tr.cx, tr.cy, tr.r + 10, 0, Math.PI * 2);
-          ctx.fill();
-
-          if (isNeeded) {
-            ctx.strokeStyle = 'rgba(250, 204, 21, 0.32)';
-            ctx.lineWidth = 8;
-            ctx.beginPath();
-            ctx.arc(tr.cx, tr.cy, tr.r + 10, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-
-          ctx.strokeStyle = isNeeded ? '#facc15' : 'rgba(148, 163, 184, 0.35)';
-          ctx.lineWidth = isNeeded ? 3 : 1.5;
-          ctx.beginPath();
-          ctx.arc(tr.cx, tr.cy, tr.r + 10, 0, Math.PI * 2);
-          ctx.stroke();
-
-          this.drawSphere(ctx, tr.cx, tr.cy, tr.r, tr.el, false);
-
-          ctx.fillStyle = isNeeded ? '#facc15' : '#cbd5e1';
-          ctx.fillText(tr.title, tr.cx, tr.cy + tr.r + 22);
-        }
-
-        // 5. Currently Held Atom
-        if (this.heldEl) {
-          const st = ELEMENT_STYLE[this.heldEl];
-          const hr = st.r * 1.25;
-          ctx.fillStyle = st.color;
-          ctx.globalAlpha = 0.22;
-          ctx.beginPath();
-          ctx.arc(this.heldPos.x, this.heldPos.y, hr + 8, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.globalAlpha = 1;
-          this.drawSphere(ctx, this.heldPos.x, this.heldPos.y, hr, this.heldEl, false);
-        }
-
-        // 6. Dual-Hand AR Pinch Reticles
-        const hands = tracker.getActiveHands(w, h);
-        for (let i = 0; i < hands.length; i++) {
-          const hd = hands[i];
-          const col = hd.pinching ? '#facc15' : '#22d3ee';
-          const rad = hd.pinching ? 12 : 18;
-          ctx.strokeStyle = col;
-          ctx.globalAlpha = 0.28;
-          ctx.lineWidth = 7;
-          ctx.beginPath();
-          ctx.arc(hd.pinch.x, hd.pinch.y, rad, 0, Math.PI * 2);
-          ctx.stroke();
-
-          ctx.globalAlpha = 1;
-          ctx.lineWidth = hd.pinching ? 3.5 : 2.5;
-          ctx.beginPath();
-          ctx.arc(hd.pinch.x, hd.pinch.y, rad, 0, Math.PI * 2);
-          ctx.stroke();
-
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(hd.pinch.x, hd.pinch.y, 3.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // 7. Particles & Floating Callouts
-        if (this.particles.length > 0) {
-          for (let i = 0; i < this.particles.length; i++) {
-            const p = this.particles[i];
-            ctx.globalAlpha = Math.max(0, p.life / 0.55);
-            ctx.fillStyle = p.color;
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.globalAlpha = 1;
-        }
-
-        if (this.floatTexts.length > 0) {
-          ctx.font = '700 20px Outfit, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.lineWidth = 4;
-          ctx.strokeStyle = 'rgba(11, 15, 23, 0.85)';
-          for (let i = 0; i < this.floatTexts.length; i++) {
-            const ft = this.floatTexts[i];
-            ctx.globalAlpha = Math.max(0, ft.life);
-            ctx.strokeText(ft.text, ft.x, ft.y);
-            ctx.fillStyle = ft.color;
-            ctx.fillText(ft.text, ft.x, ft.y);
-          }
-          ctx.globalAlpha = 1;
-        }
-      }
-    }
-
-    // =========================================================================
-    // 6. ARCADE APP CONTROLLER (Single 60fps rAF Loop, Cached DOM, Pure CV Flow)
+    // 5. ARCADE APP CONTROLLER (Single 60fps rAF Loop, Cached DOM, Pure CV Flow)
     // =========================================================================
     class ArcadeApp {
       constructor() {
@@ -2591,8 +1859,7 @@
           timerVal: document.getElementById('hud-timer-val'),
           timerBar: document.getElementById('hud-timer-bar'),
           rightLabel: document.getElementById('hud-right-label'),
-          rightVal: document.getElementById('hud-right-val'),
-          factPill: document.getElementById('lattice-fact-pill')
+          rightVal: document.getElementById('hud-right-val')
         };
         this.lastHUD = {
           score: null,
@@ -2603,8 +1870,7 @@
           timerSec: null,
           timerScale: null,
           rightLabel: null,
-          rightKey: null,
-          fact: null
+          rightKey: null
         };
 
         this.tracker = new HandTracker(
@@ -2614,7 +1880,6 @@
 
         this.activeGame = null;
         this.activeGameId = null;
-        this.hubLbTab = 'ninja';
         this.lastScore = 0;
         this.logicalW = window.innerWidth;
         this.logicalH = window.innerHeight;
@@ -2678,26 +1943,17 @@
           }
         });
 
-        // Menu Navigation & Game Launchers
+        // Menu Navigation & Game Launcher
         document.getElementById('btn-launch-ninja').addEventListener('click', () => this.startGame('ninja'));
-        document.getElementById('btn-launch-lattice').addEventListener('click', () => this.startGame('lattice'));
         document.getElementById('btn-nav-hub').addEventListener('click', () => this.showHub());
         document.getElementById('btn-back-hub').addEventListener('click', () => this.showHub());
         document.getElementById('btn-play-again').addEventListener('click', () => {
           if (this.activeGameId) this.startGame(this.activeGameId);
         });
 
-        // Hub Leaderboard Tabs & Clear
-        document.getElementById('tab-lb-ninja').addEventListener('click', () => {
-          this.hubLbTab = 'ninja';
-          this.renderHubLeaderboard();
-        });
-        document.getElementById('tab-lb-lattice').addEventListener('click', () => {
-          this.hubLbTab = 'lattice';
-          this.renderHubLeaderboard();
-        });
+        // Hub Leaderboard Clear
         document.getElementById('btn-clear-lb').addEventListener('click', () => {
-          this.storage.clearLeaderboard(this.hubLbTab);
+          this.storage.clearLeaderboard('ninja');
           this.renderHub();
           this.showToast('Leaderboard cleared.');
         });
@@ -2773,21 +2029,7 @@
 
       renderHub() {
         document.getElementById('hub-best-ninja').textContent = this.storage.getBestScore('ninja').toLocaleString();
-        document.getElementById('hub-best-lattice').textContent = this.storage.getBestScore('lattice').toLocaleString();
-        this.renderHubLeaderboard();
-      }
-
-      renderHubLeaderboard() {
-        const tabNinja = document.getElementById('tab-lb-ninja');
-        const tabLattice = document.getElementById('tab-lb-lattice');
-        if (this.hubLbTab === 'ninja') {
-          tabNinja.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-amber-500/20 text-amber-200 border border-amber-400/40';
-          tabLattice.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-400 hover:text-slate-200';
-        } else {
-          tabLattice.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-sky-500/20 text-sky-200 border border-sky-400/40';
-          tabNinja.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-400 hover:text-slate-200';
-        }
-        this.renderLeaderboardList(document.getElementById('hub-lb-list'), this.hubLbTab);
+        this.renderLeaderboardList(document.getElementById('hub-lb-list'), 'ninja');
       }
 
       renderLeaderboardList(el, gameId) {
@@ -2818,7 +2060,7 @@
         this.renderHub();
       }
 
-      startGame(gameId) {
+      startGame(gameId = 'ninja') {
         this.sfx.unlock();
         this.activeGameId = gameId;
 
@@ -2828,18 +2070,9 @@
         document.getElementById('btn-nav-hub').classList.remove('hidden');
         document.getElementById('btn-nav-hub').classList.add('flex');
 
-        const factBar = document.getElementById('lattice-fact-bar');
-        if (gameId === 'lattice') {
-          factBar.classList.remove('hidden');
-          factBar.classList.add('flex');
-        } else {
-          factBar.classList.add('hidden');
-          factBar.classList.remove('flex');
-        }
-
         this.resize();
         for (const k in this.lastHUD) this.lastHUD[k] = null;
-        this.activeGame = gameId === 'ninja' ? new RollingMillGame(this) : new LatticeArchitectGame(this);
+        this.activeGame = new RollingMillGame(this);
         this.lastFrame = performance.now();
       }
 
@@ -2850,7 +2083,7 @@
         const isHigh = score > 0 && score > prevBest;
 
         document.getElementById('go-highscore-badge').classList.toggle('hidden', !isHigh);
-        document.getElementById('go-title').textContent = gameId === 'ninja' ? 'INSPECTION COMPLETE' : 'CRYSTAL SPRINT COMPLETE';
+        document.getElementById('go-title').textContent = 'INSPECTION COMPLETE';
         document.getElementById('go-reason').textContent = reason;
         document.getElementById('go-score').textContent = score.toLocaleString();
         document.getElementById('go-stat-label').textContent = statLabel;
@@ -2906,28 +2139,15 @@
           el.rightLabel.textContent = hud.rightLabel;
         }
 
-        if (hud.mode === 'ninja') {
-          const rightKey = `n:${hud.strikes}:${hud.maxStrikes}`;
-          if (prev.rightKey !== rightKey) {
-            prev.rightKey = rightKey;
-            let html = '';
-            for (let i = 0; i < hud.maxStrikes; i++) {
-              const lost = i < hud.strikes;
-              html += `<span class="${lost ? 'text-slate-600' : 'text-red-500'}">♥</span>`;
-            }
-            el.rightVal.innerHTML = html;
+        const rightKey = `n:${hud.strikes}:${hud.maxStrikes}`;
+        if (prev.rightKey !== rightKey) {
+          prev.rightKey = rightKey;
+          let html = '';
+          for (let i = 0; i < hud.maxStrikes; i++) {
+            const lost = i < hud.strikes;
+            html += `<span class="${lost ? 'text-slate-600' : 'text-red-500'}">♥</span>`;
           }
-        } else {
-          const rightKey = `l:${hud.rightText}`;
-          if (prev.rightKey !== rightKey) {
-            prev.rightKey = rightKey;
-            el.rightVal.textContent = hud.rightText;
-            el.rightVal.className = 'font-display font-bold text-xl sm:text-2xl leading-none text-cyan-400';
-          }
-          if (prev.fact !== hud.fact) {
-            prev.fact = hud.fact;
-            el.factPill.textContent = hud.fact;
-          }
+          el.rightVal.innerHTML = html;
         }
       }
 
