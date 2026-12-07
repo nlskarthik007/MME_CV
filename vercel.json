@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/metallurgy_cv_arcade.html", "destination": "/index.html" },
+    { "source": "/metallurgy_cv_arcade", "destination": "/index.html" }
+  ]
+}
