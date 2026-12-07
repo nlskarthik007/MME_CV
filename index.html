@@ -476,7 +476,7 @@
             </div>
             <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-2">Rolling Mill Ninja</h2>
             <p class="text-slate-300 text-xs sm:text-sm leading-relaxed mb-5">
-              Assorted metal slabs, ingots, hex billets, I-beams &amp; discs arc across the inspection line. Swipe briskly with one or both hands to slice <strong class="text-red-400 font-semibold">red-rimmed defective metals</strong> while sparing <strong class="text-sky-400 font-semibold">blue-rimmed prime metals</strong>.
+              Irregular chunks of copper, gold, titanium, bronze &amp; steel arc across the inspection line. Swipe briskly with one or both hands to slice <strong class="text-red-400 font-semibold">red-rimmed defective metals</strong> while sparing <strong class="text-sky-400 font-semibold">blue-rimmed prime metals</strong>.
             </p>
           </div>
           <button id="btn-launch-ninja" class="btn-amber w-full py-3.5 rounded-xl font-display font-semibold text-base sm:text-lg tracking-wide text-white uppercase cursor-pointer">
@@ -1212,23 +1212,17 @@
     }
 
     // =========================================================================
-    // 4. GAME 1: ROLLING MILL NINJA (Multi-Metal Parabolic Arcs over AR Webcam)
+    // 4. GAME 1: ROLLING MILL NINJA (Irregular Multi-Metal Arcs over AR Webcam)
     // =========================================================================
     const METAL_TYPES = [
-      { name: 'Steel',    stops: ['#cbd5e1', '#f8fafc', '#94a3b8', '#e2e8f0'] },
-      { name: 'Copper',   stops: ['#b45309', '#fdba74', '#9a3412', '#fb923c'] },
-      { name: 'Brass',    stops: ['#a16207', '#fef08a', '#854d0e', '#facc15'] },
-      { name: 'Titanium', stops: ['#475569', '#c7d2fe', '#334155', '#818cf8'] },
-      { name: 'Aluminum', stops: ['#e2e8f0', '#ffffff', '#cbd5e1', '#f1f5f9'] },
-      { name: 'Bronze',   stops: ['#0f766e', '#99f6e4', '#115e59', '#5eead4'] }
-    ];
-
-    const METAL_SHAPES = [
-      { id: 'slab',  aspect: 0.62 },
-      { id: 'ingot', aspect: 0.66 },
-      { id: 'hex',   aspect: 0.86 },
-      { id: 'ibeam', aspect: 0.86 },
-      { id: 'disc',  aspect: 0.92 }
+      { name: 'Steel',    stops: ['#94a3b8', '#f8fafc', '#64748b', '#e2e8f0'] },
+      { name: 'Copper',   stops: ['#c2410c', '#fdba74', '#9a3412', '#fb923c'] },
+      { name: 'Gold',     stops: ['#b45309', '#fef08a', '#ca8a04', '#fde047'] },
+      { name: 'Titanium', stops: ['#6d28d9', '#ddd6fe', '#4c1d95', '#a78bfa'] },
+      { name: 'Bronze',   stops: ['#047857', '#6ee7b7', '#065f46', '#34d399'] },
+      { name: 'Cobalt',   stops: ['#1d4ed8', '#93c5fd', '#1e40af', '#60a5fa'] },
+      { name: 'Nickel',   stops: ['#be185d', '#fbcfe8', '#9d174d', '#f472b6'] },
+      { name: 'Tungsten', stops: ['#334155', '#cbd5e1', '#1e293b', '#64748b'] }
     ];
 
     class RollingMillGame {
@@ -1291,10 +1285,10 @@
           const defects = ['CRACK', 'PITS', 'BLOWHOLES'];
           const defectType = isDefective ? defects[Math.floor(Math.random() * defects.length)] : null;
           const metal = METAL_TYPES[Math.floor(Math.random() * METAL_TYPES.length)];
-          const shapeSpec = METAL_SHAPES[Math.floor(Math.random() * METAL_SHAPES.length)];
 
-          const slabW = Math.max(82, Math.min(138, w * (w < 640 ? 0.21 : 0.155)));
-          const slabH = slabW * shapeSpec.aspect;
+          const slabW = Math.max(84, Math.min(140, w * (w < 640 ? 0.22 : 0.16)));
+          const slabH = slabW * (0.64 + Math.random() * 0.3);
+          const vertices = this.generateIrregularPolygon(slabW, slabH);
 
           const startX = w * 0.14 + Math.random() * (w * 0.72);
           const startY = h + slabH * 0.6 + i * 28;
@@ -1312,9 +1306,9 @@
           const pits = [];
           for (let p = 0; p < 6; p++) {
             pits.push({
-              rx: (Math.random() - 0.5) * slabW * 0.48,
-              ry: (Math.random() - 0.5) * slabH * 0.44,
-              r: 3.8 + Math.random() * 4.8
+              rx: (Math.random() - 0.5) * slabW * 0.42,
+              ry: (Math.random() - 0.5) * slabH * 0.38,
+              r: 3.6 + Math.random() * 4.4
             });
           }
 
@@ -1326,12 +1320,12 @@
             gravity,
             w: slabW,
             h: slabH,
-            angle: (Math.random() - 0.5) * 0.6,
+            angle: (Math.random() - 0.5) * 0.8,
             vAngle: (Math.random() - 0.5) * 3.4,
             isDefective,
             defectType,
             metal,
-            shape: shapeSpec.id,
+            vertices,
             pits,
             slashed: false,
             sprite: null,
@@ -1346,49 +1340,37 @@
         this.app.sfx.playLaunch();
       }
 
-      traceMetalShape(ctx, shape, w, h) {
+      generateIrregularPolygon(w, h) {
         const hw = w * 0.5;
         const hh = h * 0.5;
-        ctx.beginPath();
-        if (shape === 'ingot') {
-          const topHw = hw * 0.72;
-          ctx.moveTo(-topHw, -hh);
-          ctx.lineTo(topHw, -hh);
-          ctx.lineTo(hw, hh);
-          ctx.lineTo(-hw, hh);
-          ctx.closePath();
-        } else if (shape === 'hex') {
-          const r = Math.min(hw, hh);
-          for (let i = 0; i < 6; i++) {
-            const a = (i * Math.PI) / 3;
-            const px = Math.cos(a) * r;
-            const py = Math.sin(a) * r;
-            if (i === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-          }
-          ctx.closePath();
-        } else if (shape === 'ibeam') {
-          const flangeH = hh * 0.34;
-          const webHw = hw * 0.28;
-          ctx.moveTo(-hw, -hh);
-          ctx.lineTo(hw, -hh);
-          ctx.lineTo(hw, -hh + flangeH);
-          ctx.lineTo(webHw, -hh + flangeH);
-          ctx.lineTo(webHw, hh - flangeH);
-          ctx.lineTo(hw, hh - flangeH);
-          ctx.lineTo(hw, hh);
-          ctx.lineTo(-hw, hh);
-          ctx.lineTo(-hw, hh - flangeH);
-          ctx.lineTo(-webHw, hh - flangeH);
-          ctx.lineTo(-webHw, -hh + flangeH);
-          ctx.lineTo(-hw, -hh + flangeH);
-          ctx.closePath();
-        } else if (shape === 'disc') {
-          const r = Math.min(hw, hh);
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-        } else {
-          ctx.roundRect(-hw, -hh, w, h, 10);
+        const count = 7 + Math.floor(Math.random() * 5); // 7 to 11 asymmetric vertices
+        const step = (Math.PI * 2) / count;
+        const baseRot = Math.random() * Math.PI * 2;
+        const verts = [];
+        // Optional notch index for jagged sheared-scrap feel
+        const notchIdx = Math.random() < 0.65 ? Math.floor(Math.random() * count) : -1;
+
+        for (let i = 0; i < count; i++) {
+          const ang = baseRot + i * step + (Math.random() - 0.5) * step * 0.42;
+          const radial = (i === notchIdx)
+            ? (0.42 + Math.random() * 0.16)
+            : (0.64 + Math.random() * 0.34);
+          verts.push({
+            x: Math.cos(ang) * hw * radial,
+            y: Math.sin(ang) * hh * radial
+          });
         }
+        return verts;
+      }
+
+      traceMetalShape(ctx, vertices) {
+        ctx.beginPath();
+        for (let i = 0; i < vertices.length; i++) {
+          const v = vertices[i];
+          if (i === 0) ctx.moveTo(v.x, v.y);
+          else ctx.lineTo(v.x, v.y);
+        }
+        ctx.closePath();
       }
 
       bakeSlabSprite(s) {
@@ -1406,7 +1388,7 @@
         const hh = s.h / 2;
 
         // Preserve RED glow/outline for defective metals and BLUE glow/outline for prime metals
-        octx.shadowColor = s.isDefective ? 'rgba(239, 68, 68, 0.85)' : 'rgba(56, 189, 248, 0.8)';
+        octx.shadowColor = s.isDefective ? 'rgba(239, 68, 68, 0.88)' : 'rgba(56, 189, 248, 0.84)';
         octx.shadowBlur = 15;
 
         const stops = s.metal.stops;
@@ -1419,23 +1401,15 @@
         octx.fillStyle = grad;
         octx.strokeStyle = s.isDefective ? '#ef4444' : '#38bdf8';
         octx.lineWidth = s.isDefective ? 3.2 : 2.8;
-        this.traceMetalShape(octx, s.shape, s.w, s.h);
+        octx.lineJoin = 'round';
+        this.traceMetalShape(octx, s.vertices);
         octx.fill();
         octx.stroke();
         octx.shadowBlur = 0;
 
-        if (s.shape === 'disc') {
-          const r = Math.min(hw, hh);
-          octx.strokeStyle = 'rgba(15, 23, 42, 0.32)';
-          octx.lineWidth = 1.6;
-          octx.beginPath();
-          octx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
-          octx.stroke();
-        }
-
         if (s.isDefective) {
           octx.save();
-          this.traceMetalShape(octx, s.shape, s.w, s.h);
+          this.traceMetalShape(octx, s.vertices);
           octx.clip();
 
           if (s.defectType === 'CRACK') {
