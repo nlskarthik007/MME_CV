@@ -485,7 +485,7 @@
             </div>
             <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-2">Lattice Architect</h2>
             <p class="text-slate-300 text-xs sm:text-sm leading-relaxed mb-5">
-              Pinch your thumb and index finger to pick <strong class="text-cyan-300 font-semibold">Fe, Ti &amp; C</strong> atoms from the side trays and snap them into 3D BCC, FCC, HCP, and Cementite unit cells. Tilt the lattice freely using your open second hand.
+              Pinch your thumb and index finger to pick <strong class="text-cyan-300 font-semibold">Fe, Ti &amp; C</strong> atoms from the trays and snap them into 3D BCC, FCC, HCP, and Cementite unit cells using either hand.
             </p>
           </div>
           <button id="btn-launch-lattice" class="btn-cyan w-full py-3.5 rounded-xl font-display font-semibold text-base sm:text-lg tracking-wide text-slate-950 uppercase cursor-pointer">
@@ -1879,6 +1879,7 @@
         this.levelIdx = 0;
         this.structuresBuilt = 0;
 
+        // Fixed stable isometric 3D viewing angle
         this.yaw = 0.55;
         this.pitch = 0.36;
 
@@ -1886,7 +1887,6 @@
         this.heldHandId = null;
         this.heldEl = null;
         this.heldPos = { x: 0, y: 0 };
-        this.lastTiltPalm = null;
 
         this.pulse = 0;
         this.levelTransitionTimer = 0;
@@ -2152,13 +2152,10 @@
           this.timeLeft = Math.max(0, this.timeLeft - dt);
         }
 
-        // Gentle auto-rotation (slows down while holding an atom for easy snapping)
-        this.yaw += dt * (this.heldEl ? 0.1 : 0.42);
-
         const hands = tracker.getActiveHands(w, h);
         const trays = this.getSideTrays(w, h);
 
-        // 1. Handle Pinch-and-Drag Atom Grabbing
+        // Handle Pinch-and-Drag Atom Grabbing
         if (this.heldHandId !== null) {
           const holder = hands.find((hd) => hd.id === this.heldHandId);
           if (!holder) {
@@ -2191,20 +2188,6 @@
               if (this.heldEl) break;
             }
           }
-        }
-
-        // 2. Second open hand gently tilts the 3D crystal angle
-        const tiltHand = hands.find((hd) => hd.id !== this.heldHandId && !hd.pinching);
-        if (tiltHand) {
-          if (this.lastTiltPalm) {
-            const dx = tiltHand.palm.x - this.lastTiltPalm.x;
-            const dy = tiltHand.palm.y - this.lastTiltPalm.y;
-            if (Math.abs(dx) > 1.5) this.yaw += dx * 0.006;
-            if (Math.abs(dy) > 1.5) this.pitch = Math.max(-1.05, Math.min(1.05, this.pitch + dy * 0.005));
-          }
-          this.lastTiltPalm = { x: tiltHand.palm.x, y: tiltHand.palm.y };
-        } else {
-          this.lastTiltPalm = null;
         }
 
         // Particles & float texts
