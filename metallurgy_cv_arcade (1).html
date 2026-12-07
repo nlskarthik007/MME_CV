@@ -1,0 +1,2503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Metallurgy CV Arcade | Pure Webcam AR Edition</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fonts: Inter & Rajdhani -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
+
+  <!-- Pinned MediaPipe Hands (Native getUserMedia loop, no camera_utils) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --bg-slate: #0b0f17;
+      --amber: #f97316;
+      --gold: #facc15;
+      --cyan: #06b6d4;
+      --pass: #22c55e;
+      --reject: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-slate);
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .font-display {
+      font-family: 'Rajdhani', sans-serif;
+    }
+
+    /* Full-Screen Mirrored AR Webcam Background */
+    #ar-video {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      transform: translateZ(0) scaleX(-1);
+      will-change: transform;
+      backface-visibility: hidden;
+      z-index: 0;
+      background-color: #0b0f17;
+    }
+
+    /* Subtle Industrial Vignette for High Contrast over Any Room */
+    #ar-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      transform: translateZ(0);
+      background:
+        radial-gradient(circle at center, rgba(11, 15, 23, 0.18) 35%, rgba(11, 15, 23, 0.78) 100%),
+        linear-gradient(180deg, rgba(11, 15, 23, 0.55) 0%, rgba(11, 15, 23, 0.1) 20%, rgba(11, 15, 23, 0.1) 80%, rgba(11, 15, 23, 0.65) 100%);
+    }
+
+    /* Transparent HiDPI AR Game Canvas */
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 5;
+      display: block;
+      transform: translateZ(0);
+      will-change: transform;
+      pointer-events: none; /* Pure CV only: zero mouse/touch gameplay listeners */
+    }
+
+    .iron-panel {
+      background-color: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    /* Avoid per-frame GPU backdrop-filter re-sampling over live 60fps webcam during active HUD */
+    header.iron-panel,
+    #screen-game-hud .iron-panel {
+      background-color: rgba(15, 23, 42, 0.88);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
+    .btn-amber {
+      background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+      box-shadow: 0 4px 20px rgba(249, 115, 22, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-amber:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 26px rgba(249, 115, 22, 0.5);
+    }
+    .btn-amber:active {
+      transform: translateY(1px);
+    }
+
+    .btn-cyan {
+      background: linear-gradient(135deg, #06b6d4 0%, #0284c7 100%);
+      box-shadow: 0 4px 20px rgba(6, 182, 212, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-cyan:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 26px rgba(6, 182, 212, 0.5);
+    }
+    .btn-cyan:active {
+      transform: translateY(1px);
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+  <!-- ==================== FULL-SCREEN AR WEBCAM LAYER ==================== -->
+  <video id="ar-video" playsinline muted autoplay></video>
+  <div id="ar-vignette"></div>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ==================== TOP NAVIGATION BAR ==================== -->
+  <header class="fixed top-0 left-0 right-0 z-30 iron-panel flex items-center justify-between px-3 sm:px-5 py-2.5 border-b border-slate-700/60">
+    <!-- Left: Brand & Back Button -->
+    <div class="flex items-center gap-2.5">
+      <button id="btn-nav-hub" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-slate-100 transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+        <span class="hidden sm:inline">Hub</span>
+      </button>
+
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-orange-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-orange-500/20">
+          <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+          </svg>
+        </div>
+        <div>
+          <div class="font-display font-bold text-base sm:text-xl leading-none tracking-wide text-white">
+            METALLURGY <span class="text-orange-400">CV</span> ARCADE
+          </div>
+          <div class="text-[10px] text-cyan-300/90 uppercase tracking-widest hidden sm:block">Pure Webcam AR Hand Tracking</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Live Hand-Tracking Status Pill & Mute -->
+    <div class="flex items-center gap-2">
+      <div id="cv-status-pill" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold border bg-slate-900/90 border-slate-700 text-slate-200">
+        <span id="cv-status-dot" class="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse"></span>
+        <span id="cv-status-text">Camera Off</span>
+      </div>
+
+      <button id="btn-mute" title="Toggle Sound" class="p-2 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-200 hover:border-orange-400 transition cursor-pointer">
+        <svg id="icon-sound-on" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+        </svg>
+        <svg id="icon-sound-off" class="w-4 h-4 sm:w-5 sm:h-5 hidden text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== NON-BLOCKING TOAST ==================== -->
+  <div id="toast-wrap" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div id="toast-text" class="iron-panel px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-cyan-300 border border-cyan-500/40 shadow-2xl whitespace-nowrap">
+      Ready
+    </div>
+  </div>
+
+  <!-- ==================== 1. CAMERA PERMISSION / LAUNCH GATE ==================== -->
+  <section id="screen-camera-gate" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+    <div class="iron-panel max-w-md w-full rounded-2xl p-6 text-center shadow-2xl border border-slate-700">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-orange-500/20 to-cyan-500/20 border border-cyan-400/40 flex items-center justify-center">
+        <svg class="w-8 h-8 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+        </svg>
+      </div>
+      <h1 class="font-display text-3xl font-bold text-white mb-2">ENABLE AR WEBCAM</h1>
+      <p id="camera-gate-msg" class="text-slate-300 text-xs sm:text-sm leading-relaxed mb-5">
+        This arcade is powered 100% by live Computer Vision hand tracking. Allow camera access to slice flying steel defects and build 3D crystal lattices in mid-air.
+      </p>
+      <div id="camera-error-box" class="hidden mb-4 p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-red-200 text-xs text-left leading-relaxed"></div>
+      <button id="btn-enable-camera" class="btn-cyan w-full py-3.5 rounded-xl font-display font-bold text-lg tracking-wider text-slate-950 uppercase cursor-pointer">
+        Enable Camera &amp; Enter Arcade
+      </button>
+      <p class="text-[11px] text-slate-400 mt-3">
+        100% on-device AI processing. Video never leaves your browser. Requires HTTPS (automatic on Vercel).
+      </p>
+    </div>
+  </section>
+
+  <!-- ==================== 2. HUB SCREEN (OVER LIVE AR FEED) ==================== -->
+  <section id="screen-hub" class="fixed inset-0 z-20 hidden overflow-y-auto pt-20 pb-8 px-4 flex-col items-center">
+    <div class="max-w-5xl w-full mx-auto flex flex-col items-center">
+      <!-- Hero -->
+      <div class="text-center mb-6 max-w-2xl">
+        <h1 class="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white drop-shadow-lg mb-1.5">
+          AR <span class="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-yellow-300 to-cyan-400">METALLURGY</span> ARCADE
+        </h1>
+        <p class="text-slate-200 text-xs sm:text-sm drop-shadow">
+          Raise one or both hands in front of your camera—dual-hand tracking is live!
+        </p>
+      </div>
+
+      <!-- 2-Card Launcher Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 w-full mb-6">
+        <!-- Card 1: Rolling Mill Ninja -->
+        <div class="iron-panel rounded-2xl p-5 flex flex-col justify-between hover:border-orange-500/70 transition shadow-2xl">
+          <div>
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="px-2.5 py-0.5 rounded-md bg-orange-500/20 text-orange-300 text-[11px] font-bold uppercase tracking-wider">60s AR Slicing</span>
+              <span class="text-xs font-semibold text-yellow-400">Best: <span id="hub-best-ninja">0</span></span>
+            </div>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-1.5">Rolling Mill Ninja</h2>
+            <p class="text-slate-200 text-xs sm:text-sm leading-relaxed mb-4">
+              Steel slabs launch upward in parabolic arcs! Swipe fast in mid-air with 1 or 2 hands to slice <strong class="text-orange-400">Edge Cracks, Scale Pits &amp; Blowholes</strong> while sparing gleaming <strong class="text-cyan-300">PRIME OK</strong> slabs.
+            </p>
+          </div>
+          <button id="btn-launch-ninja" class="btn-amber w-full py-3 rounded-xl font-display font-bold text-lg tracking-wider text-white uppercase cursor-pointer">
+            Play Rolling Mill Ninja
+          </button>
+        </div>
+
+        <!-- Card 2: Lattice Architect -->
+        <div class="iron-panel rounded-2xl p-5 flex flex-col justify-between hover:border-cyan-500/70 transition shadow-2xl">
+          <div>
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="px-2.5 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 text-[11px] font-bold uppercase tracking-wider">75s 3D AR Sprint</span>
+              <span class="text-xs font-semibold text-yellow-400">Best: <span id="hub-best-lattice">0</span></span>
+            </div>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-1.5">Lattice Architect</h2>
+            <p class="text-slate-200 text-xs sm:text-sm leading-relaxed mb-4">
+              Pinch thumb &amp; index finger over floating <strong class="text-cyan-300">Fe, Ti &amp; C</strong> atoms on the side trays and snap them into 3D BCC, FCC, HCP, and Cementite unit cells. Use your second open hand to tilt the crystal!
+            </p>
+          </div>
+          <button id="btn-launch-lattice" class="btn-cyan w-full py-3 rounded-xl font-display font-bold text-lg tracking-wider text-slate-950 uppercase cursor-pointer">
+            Play Lattice Architect
+          </button>
+        </div>
+      </div>
+
+      <!-- Compact Top-5 Leaderboard Panel -->
+      <div class="iron-panel rounded-2xl p-4 sm:p-5 w-full max-w-2xl shadow-2xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+            <button id="tab-lb-ninja" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-orange-500/20 text-orange-300 border border-orange-500/40">
+              Rolling Mill Ninja
+            </button>
+            <button id="tab-lb-lattice" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-slate-400 hover:text-slate-200">
+              Lattice Architect
+            </button>
+          </div>
+          <button id="btn-clear-lb" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-red-400 hover:bg-red-500/10 border border-slate-700 transition cursor-pointer">
+            Clear
+          </button>
+        </div>
+        <div id="hub-lb-list" class="space-y-1.5 text-xs sm:text-sm"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. GAMEPLAY HUD OVERLAY ==================== -->
+  <section id="screen-game-hud" class="fixed top-16 left-2.5 right-2.5 z-20 hidden pointer-events-none flex-col gap-2">
+    <div class="flex items-start justify-between gap-2">
+      <!-- Left HUD: Score & Combo/Structure -->
+      <div class="iron-panel px-3 py-2 rounded-xl flex items-center gap-3">
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Score</div>
+          <div id="hud-score" class="font-display font-bold text-2xl sm:text-3xl leading-none text-white">0</div>
+        </div>
+        <div class="border-l border-slate-700/80 pl-3">
+          <div id="hud-sub-label" class="text-[10px] uppercase tracking-wider text-slate-400">Combo</div>
+          <div id="hud-sub-val" class="font-display font-bold text-lg sm:text-2xl leading-none text-orange-400">x1</div>
+        </div>
+      </div>
+
+      <!-- Center HUD: Timer & Progress Bar -->
+      <div class="iron-panel px-3.5 py-2 rounded-xl text-center min-w-[104px] sm:min-w-[144px]">
+        <div id="hud-timer-label" class="text-[10px] uppercase tracking-widest text-cyan-400 font-bold">TIME</div>
+        <div id="hud-timer-val" class="font-display font-bold text-2xl sm:text-3xl leading-none text-white">60s</div>
+        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+          <div id="hud-timer-bar" class="w-full h-full bg-gradient-to-r from-orange-500 to-cyan-400 origin-left will-change-transform" style="transform: scaleX(1)"></div>
+        </div>
+      </div>
+
+      <!-- Right HUD: Strikes (Ninja) OR Atom Progress (Lattice) -->
+      <div class="iron-panel px-3 py-2 rounded-xl text-right">
+        <div id="hud-right-label" class="text-[10px] uppercase tracking-wider text-slate-400">Strikes</div>
+        <div id="hud-right-val" class="font-display font-bold text-xl sm:text-2xl leading-none text-red-400 flex items-center justify-end gap-1 mt-0.5"></div>
+      </div>
+    </div>
+
+    <!-- Lattice Fact Pill -->
+    <div id="lattice-fact-bar" class="hidden justify-center">
+      <div id="lattice-fact-pill" class="iron-panel px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs text-cyan-200 border border-cyan-500/30 text-center max-w-xl">
+        Pinch an atom from the side tray and snap it into a pulsing socket!
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 4. END-OF-ROUND MODAL ==================== -->
+  <section id="screen-gameover" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="iron-panel max-w-md w-full rounded-2xl p-5 sm:p-6 border border-slate-700 shadow-2xl text-center">
+      <div id="go-highscore-badge" class="hidden inline-block px-3 py-0.5 rounded-full bg-yellow-500/20 text-yellow-300 border border-yellow-500/40 text-xs font-bold uppercase tracking-widest mb-2">
+        ★ New High Score!
+      </div>
+      <h2 id="go-title" class="font-display text-3xl sm:text-4xl font-bold text-white mb-1">SHIFT COMPLETE</h2>
+      <p id="go-reason" class="text-slate-300 text-xs sm:text-sm mb-4">Summary</p>
+
+      <div class="grid grid-cols-2 gap-3 mb-4">
+        <div class="bg-slate-900/90 rounded-xl p-3 border border-slate-800">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Final Score</div>
+          <div id="go-score" class="font-display text-3xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-cyan-400">0</div>
+        </div>
+        <div class="bg-slate-900/90 rounded-xl p-3 border border-slate-800">
+          <div id="go-stat-label" class="text-[10px] uppercase tracking-wider text-slate-400">Accuracy</div>
+          <div id="go-stat-val" class="font-display text-2xl sm:text-3xl font-bold text-green-400 mt-1">100%</div>
+        </div>
+      </div>
+
+      <!-- Save to Leaderboard -->
+      <div id="go-save-row" class="flex gap-2 mb-4">
+        <input id="go-name-input" type="text" maxlength="12" placeholder="Your Name / Initials"
+          class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-cyan-400" />
+        <button id="btn-save-score" class="btn-cyan px-4 py-2 rounded-xl font-display font-bold text-sm text-slate-950 uppercase cursor-pointer">
+          Save
+        </button>
+      </div>
+
+      <!-- Top 5 List -->
+      <div class="text-left mb-5">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Top 5 Leaderboard</div>
+        <div id="go-lb-list" class="space-y-1 text-xs"></div>
+      </div>
+
+      <div class="flex gap-2.5">
+        <button id="btn-play-again" class="btn-amber flex-1 py-2.5 rounded-xl font-display font-bold text-base uppercase text-white cursor-pointer">
+          Play Again
+        </button>
+        <button id="btn-back-hub" class="flex-1 py-2.5 rounded-xl font-display font-bold text-base uppercase bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+          Arcade Hub
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MODULAR ES6 ENGINE ==================== -->
+  <script>
+    'use strict';
+
+    // =========================================================================
+    // 1. SAFE STORAGE (In-memory fallback for Safari Private / Sandboxed iFrames)
+    // =========================================================================
+    class SafeStorage {
+      constructor() {
+        this.memory = new Map();
+      }
+
+      getItem(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (err) {
+          return this.memory.has(key) ? this.memory.get(key) : null;
+        }
+      }
+
+      setItem(key, value) {
+        try {
+          window.localStorage.setItem(key, value);
+        } catch (err) {
+          this.memory.set(key, String(value));
+        }
+      }
+
+      removeItem(key) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch (err) {
+          this.memory.delete(key);
+        }
+      }
+
+      getLeaderboard(gameId) {
+        const key = `mcv_ar_lb_v3_${gameId}`;
+        try {
+          const raw = this.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) return parsed;
+          }
+        } catch (err) {}
+        return [];
+      }
+
+      saveScore(gameId, name, score) {
+        const key = `mcv_ar_lb_v3_${gameId}`;
+        const list = this.getLeaderboard(gameId);
+        const cleanName = (name || 'PLAYER').trim().toUpperCase().slice(0, 12) || 'PLAYER';
+        list.push({ name: cleanName, score: Math.max(0, Math.round(score)) });
+        list.sort((a, b) => b.score - a.score);
+        const top5 = list.slice(0, 5);
+        try {
+          this.setItem(key, JSON.stringify(top5));
+        } catch (err) {}
+        return top5;
+      }
+
+      clearLeaderboard(gameId) {
+        this.removeItem(`mcv_ar_lb_v3_${gameId}`);
+      }
+
+      getBestScore(gameId) {
+        const list = this.getLeaderboard(gameId);
+        return list.length > 0 ? list[0].score : 0;
+      }
+    }
+
+    // =========================================================================
+    // 2. SOUND FX (Web Audio API Synthesized Metallic Clangs, Sparks & Chimes)
+    // =========================================================================
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      unlock() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        } catch (err) {}
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playSlice(combo = 1) {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const base = 380 + Math.min(combo * 55, 380);
+          [1, 1.5, 2.3].forEach((mult, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = idx === 0 ? 'triangle' : 'sine';
+            osc.frequency.setValueAtTime(base * mult, now);
+            osc.frequency.exponentialRampToValueAtTime(base * mult * 0.72, now + 0.18);
+            gain.gain.setValueAtTime(0.12 / (idx + 1), now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.21);
+          });
+        } catch (err) {}
+      }
+
+      playLaunch() {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(290, now + 0.12);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } catch (err) {}
+      }
+
+      playMagnetLock(step = 1) {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const freq = 520 + Math.min(step * 55, 420);
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.14);
+          gain.gain.setValueAtTime(0.13, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.23);
+        } catch (err) {}
+      }
+
+      playLevelComplete() {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        try {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, i) => {
+            const now = this.ctx.currentTime + i * 0.08;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(n, now);
+            gain.gain.setValueAtTime(0.13, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.25);
+          });
+        } catch (err) {}
+      }
+
+      playError() {
+        if (this.muted) return;
+        this.unlock();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(165, now);
+          osc.frequency.linearRampToValueAtTime(90, now + 0.24);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.27);
+        } catch (err) {}
+      }
+    }
+
+    // =========================================================================
+    // 3. DUAL-HAND AR TRACKER (60fps Decoupled CV Pump + Interpolated Smoothing)
+    // =========================================================================
+    class HandTracker {
+      constructor(videoEl, onStatusUpdate) {
+        this.video = videoEl;
+        this.onStatusUpdate = onStatusUpdate;
+
+        this.enabled = false;
+        this.starting = false;
+        this.isProcessing = false;
+        this.cvScheduled = false;
+        this.cvTimer = null;
+        this.handsModel = null;
+        this.stream = null;
+
+        // Downsampled CV buffer canvas (keeps MediaPipe input tiny while video stays 720p60)
+        this.cvCanvas = document.createElement('canvas');
+        this.cvCtx = this.cvCanvas.getContext('2d', { alpha: false });
+        this.cvTargetW = 416;
+
+        // New-video-frame gating (avoids redundant inference on duplicate camera frames)
+        this.hasVfc = typeof HTMLVideoElement !== 'undefined'
+          && typeof HTMLVideoElement.prototype.requestVideoFrameCallback === 'function';
+        this.vfcHandle = null;
+        this.hasNewVideoFrame = false;
+        this.lastVideoTime = -1;
+        this.videoW = 1280;
+        this.videoH = 720;
+
+        // Exponential smoothing rate (rad/sec equivalent, frame-rate independent)
+        this.smoothRate = 28;
+        this.lastReportedCount = -1;
+
+        // Persistent slots for up to 2 hands
+        this.slots = [this.createSlot(0), this.createSlot(1)];
+
+        // Pre-allocated output buffers to eliminate per-frame GC allocations
+        this._handPool = [this.createHandOut(0), this.createHandOut(1)];
+        this._activeHandsOut = [];
+      }
+
+      createSlot(id) {
+        return {
+          id,
+          active: false,
+          indexX: 0.5,
+          indexY: 0.5,
+          prevIndexX: 0.5,
+          prevIndexY: 0.5,
+          targetIndexX: 0.5,
+          targetIndexY: 0.5,
+          pinchX: 0.5,
+          pinchY: 0.5,
+          targetPinchX: 0.5,
+          targetPinchY: 0.5,
+          palmX: 0.5,
+          palmY: 0.5,
+          targetPalmX: 0.5,
+          targetPalmY: 0.5,
+          pinching: false,
+          prevPinching: false,
+          landmarks: null
+        };
+      }
+
+      createHandOut(id) {
+        return {
+          id,
+          index: { x: 0, y: 0 },
+          prevIndex: { x: 0, y: 0 },
+          pinch: { x: 0, y: 0 },
+          palm: { x: 0, y: 0 },
+          pinching: false,
+          prevPinching: false,
+          landmarks: null
+        };
+      }
+
+      scheduleVideoFrameHook() {
+        if (!this.enabled || !this.video || !this.hasVfc) return;
+        this.vfcHandle = this.video.requestVideoFrameCallback(() => {
+          this.hasNewVideoFrame = true;
+          this.scheduleVideoFrameHook();
+        });
+      }
+
+      async start() {
+        if (this.starting || this.enabled) return true;
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Webcam API unavailable. Please open this app over HTTPS in a modern browser (Chrome, Safari, Edge).');
+        }
+        if (typeof window.Hands === 'undefined') {
+          throw new Error('MediaPipe Hands library failed to load. Please check your internet connection and reload.');
+        }
+
+        this.starting = true;
+        this.onStatusUpdate('loading', 'Starting Camera...');
+
+        try {
+          this.stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: 'user',
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+              frameRate: { ideal: 60 }
+            },
+            audio: false
+          });
+
+          this.video.srcObject = this.stream;
+          this.video.setAttribute('playsinline', 'true');
+          this.video.muted = true;
+          if ('disablePictureInPicture' in this.video) {
+            this.video.disablePictureInPicture = true;
+          }
+          await this.video.play();
+
+          this.videoW = this.video.videoWidth || 1280;
+          this.videoH = this.video.videoHeight || 720;
+
+          if (!this.handsModel) {
+            this.handsModel = new window.Hands({
+              locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`
+            });
+            this.handsModel.setOptions({
+              maxNumHands: 2,
+              modelComplexity: 0, // Lite model for fast 60fps main-thread CV
+              minDetectionConfidence: 0.6,
+              minTrackingConfidence: 0.5
+            });
+            this.handsModel.onResults((res) => this.handleResults(res));
+          }
+
+          this.enabled = true;
+          this.starting = false;
+          this.isProcessing = false;
+          this.cvScheduled = false;
+          this.hasNewVideoFrame = true;
+          this.lastVideoTime = -1;
+          this.lastReportedCount = -1;
+          this.scheduleVideoFrameHook();
+          this.onStatusUpdate('active', 'Show Hand to Camera');
+          return true;
+        } catch (err) {
+          this.starting = false;
+          this.stop();
+          const msg = err && err.name === 'NotAllowedError'
+            ? 'Camera permission was denied. Please allow camera access in your browser address bar and click Retry.'
+            : (err.message || 'Unable to access webcam. Ensure no other app is using it and you are on HTTPS.');
+          this.onStatusUpdate('error', 'Camera Error');
+          throw new Error(msg);
+        }
+      }
+
+      stop() {
+        this.enabled = false;
+        this.isProcessing = false;
+        this.cvScheduled = false;
+        this.hasNewVideoFrame = false;
+        this.lastReportedCount = -1;
+
+        if (this.cvTimer !== null) {
+          clearTimeout(this.cvTimer);
+          this.cvTimer = null;
+        }
+        if (this.hasVfc && this.vfcHandle !== null && this.video && typeof this.video.cancelVideoFrameCallback === 'function') {
+          try {
+            this.video.cancelVideoFrameCallback(this.vfcHandle);
+          } catch (err) {}
+          this.vfcHandle = null;
+        }
+
+        for (let i = 0; i < 2; i++) {
+          this.slots[i].active = false;
+          this.slots[i].pinching = false;
+        }
+
+        if (this.stream) {
+          try {
+            this.stream.getTracks().forEach((t) => t.stop());
+          } catch (err) {}
+          this.stream = null;
+        }
+        if (this.video) {
+          this.video.srcObject = null;
+        }
+      }
+
+      // Schedule CV inference just after rAF draw so VSync presentation never stalls
+      scheduleTick() {
+        if (!this.enabled || this.isProcessing || this.cvScheduled || !this.handsModel || !this.video) return;
+        if (this.video.readyState < 2 || this.video.videoWidth === 0 || this.video.videoHeight === 0) return;
+
+        if (this.hasVfc) {
+          if (!this.hasNewVideoFrame) return;
+        } else if (this.video.currentTime === this.lastVideoTime) {
+          return;
+        }
+
+        this.cvScheduled = true;
+        this.cvTimer = setTimeout(() => {
+          this.cvTimer = null;
+          this.processFrame();
+        }, 0);
+      }
+
+      processFrame() {
+        this.cvScheduled = false;
+        if (!this.enabled || this.isProcessing || !this.handsModel || !this.video) return;
+        if (this.video.readyState < 2 || this.video.videoWidth === 0 || this.video.videoHeight === 0) return;
+
+        if (this.hasVfc) {
+          if (!this.hasNewVideoFrame) return;
+          this.hasNewVideoFrame = false;
+        } else {
+          const ct = this.video.currentTime;
+          if (ct === this.lastVideoTime) return;
+          this.lastVideoTime = ct;
+        }
+
+        const vw = this.video.videoWidth;
+        const vh = this.video.videoHeight;
+        this.videoW = vw;
+        this.videoH = vh;
+
+        const targetW = Math.min(vw, this.cvTargetW);
+        const targetH = Math.max(1, Math.round((targetW * vh) / vw));
+        if (this.cvCanvas.width !== targetW || this.cvCanvas.height !== targetH) {
+          this.cvCanvas.width = targetW;
+          this.cvCanvas.height = targetH;
+        }
+        this.cvCtx.drawImage(this.video, 0, 0, targetW, targetH);
+
+        this.isProcessing = true;
+        this.handsModel.send({ image: this.cvCanvas })
+          .catch(() => {})
+          .finally(() => {
+            this.isProcessing = false;
+          });
+      }
+
+      // Frame-rate independent 60fps+ interpolation between camera CV updates
+      updateSmoothing(dt) {
+        if (!this.enabled) return;
+        const a = 1 - Math.exp(-this.smoothRate * dt);
+        for (let i = 0; i < 2; i++) {
+          const s = this.slots[i];
+          if (!s.active) continue;
+          s.prevIndexX = s.indexX;
+          s.prevIndexY = s.indexY;
+          s.indexX += (s.targetIndexX - s.indexX) * a;
+          s.indexY += (s.targetIndexY - s.indexY) * a;
+          s.pinchX += (s.targetPinchX - s.pinchX) * a;
+          s.pinchY += (s.targetPinchY - s.pinchY) * a;
+          s.palmX += (s.targetPalmX - s.palmX) * a;
+          s.palmY += (s.targetPalmY - s.palmY) * a;
+        }
+      }
+
+      handleResults(results) {
+        if (!this.enabled) return;
+        const detectedHands = results.multiHandLandmarks || [];
+        const count = Math.min(detectedHands.length, 2);
+
+        for (let i = 0; i < 2; i++) {
+          const slot = this.slots[i];
+          if (i < count) {
+            const lm = detectedHands[i];
+            const wrist = lm[0];
+            const thumbTip = lm[4];
+            const indexTip = lm[8];
+            const middleMcp = lm[9];
+
+            // Mirror X horizontally so it matches the scaleX(-1) video feed
+            const rawIx = 1 - indexTip.x;
+            const rawIy = indexTip.y;
+            const rawTx = 1 - thumbTip.x;
+            const rawTy = thumbTip.y;
+            const rawPx = 1 - middleMcp.x;
+            const rawPy = middleMcp.y;
+            const rawPinchX = (rawIx + rawTx) * 0.5;
+            const rawPinchY = (rawIy + rawTy) * 0.5;
+
+            slot.targetIndexX = rawIx;
+            slot.targetIndexY = rawIy;
+            slot.targetPinchX = rawPinchX;
+            slot.targetPinchY = rawPinchY;
+            slot.targetPalmX = rawPx;
+            slot.targetPalmY = rawPy;
+
+            if (!slot.active) {
+              slot.indexX = rawIx;
+              slot.indexY = rawIy;
+              slot.prevIndexX = rawIx;
+              slot.prevIndexY = rawIy;
+              slot.pinchX = rawPinchX;
+              slot.pinchY = rawPinchY;
+              slot.palmX = rawPx;
+              slot.palmY = rawPy;
+            }
+
+            // Scale-invariant pinch ratio: dist(thumb #4, index #8) / dist(wrist #0, middle MCP #9)
+            const pinchDist = Math.hypot(thumbTip.x - indexTip.x, thumbTip.y - indexTip.y);
+            const handScale = Math.hypot(wrist.x - middleMcp.x, wrist.y - middleMcp.y) || 0.15;
+            const ratio = pinchDist / handScale;
+
+            slot.prevPinching = slot.pinching;
+            if (!slot.pinching && ratio < 0.36) slot.pinching = true;
+            else if (slot.pinching && ratio > 0.48) slot.pinching = false;
+
+            slot.landmarks = lm;
+            slot.active = true;
+          } else {
+            slot.active = false;
+            slot.prevPinching = slot.pinching;
+            slot.pinching = false;
+            slot.landmarks = null;
+          }
+        }
+
+        if (count !== this.lastReportedCount) {
+          this.lastReportedCount = count;
+          if (count > 0) {
+            this.onStatusUpdate('locked', `Hands Tracked: ${count}/2`);
+          } else {
+            this.onStatusUpdate('active', 'Show Hand to Camera');
+          }
+        }
+      }
+
+      getActiveHands(viewW, viewH) {
+        const vw = this.videoW || 1280;
+        const vh = this.videoH || 720;
+        const videoAspect = vw / vh;
+        const viewAspect = viewW / viewH;
+
+        let scaleX, scaleY, offsetX, offsetY;
+        if (videoAspect > viewAspect) {
+          scaleX = viewH * videoAspect;
+          scaleY = viewH;
+          offsetX = (scaleX - viewW) * 0.5;
+          offsetY = 0;
+        } else {
+          scaleX = viewW;
+          scaleY = viewW / videoAspect;
+          offsetX = 0;
+          offsetY = (scaleY - viewH) * 0.5;
+        }
+
+        const out = this._activeHandsOut;
+        out.length = 0;
+
+        for (let i = 0; i < 2; i++) {
+          const s = this.slots[i];
+          if (!s.active) continue;
+          const h = this._handPool[i];
+          h.index.x = s.indexX * scaleX - offsetX;
+          h.index.y = s.indexY * scaleY - offsetY;
+          h.prevIndex.x = s.prevIndexX * scaleX - offsetX;
+          h.prevIndex.y = s.prevIndexY * scaleY - offsetY;
+          h.pinch.x = s.pinchX * scaleX - offsetX;
+          h.pinch.y = s.pinchY * scaleY - offsetY;
+          h.palm.x = s.palmX * scaleX - offsetX;
+          h.palm.y = s.palmY * scaleY - offsetY;
+          h.pinching = s.pinching;
+          h.prevPinching = s.prevPinching;
+          h.landmarks = s.landmarks;
+          out.push(h);
+        }
+        return out;
+      }
+    }
+
+    // =========================================================================
+    // 4. GAME 1: ROLLING MILL NINJA (Fruit Ninja Parabolic Arcs over AR Webcam)
+    // =========================================================================
+    class RollingMillGame {
+      constructor(app) {
+        this.app = app;
+        this.duration = 60;
+        this.timeLeft = 60;
+        this.elapsed = 0;
+
+        this.score = 0;
+        this.combo = 1;
+        this.strikes = 0;
+        this.maxStrikes = 3;
+
+        this.correctActions = 0;
+        this.totalActions = 0;
+
+        this.slabs = [];
+        this.halves = [];
+        this.sparks = [];
+        this.floatTexts = [];
+
+        // Per-hand fiery blade trails (supports dual-wielding!)
+        this.trails = [[], []];
+        this.lastHandPos = [null, null];
+
+        this.waveTimer = 0.7;
+        this.flashRed = 0;
+      }
+
+      getHUDState() {
+        return {
+          score: this.score,
+          subLabel: 'Combo',
+          subVal: `x${this.combo}`,
+          subColor: 'text-orange-400',
+          timerLabel: 'AR SLICING',
+          timeLeft: this.timeLeft,
+          duration: this.duration,
+          rightLabel: 'Strikes',
+          strikes: this.strikes,
+          maxStrikes: this.maxStrikes,
+          mode: 'ninja'
+        };
+      }
+
+      spawnWave(w, h) {
+        // Scale wave count from 1-2 early to 3-4 later in the 60s shift
+        const progress = Math.min(1, this.elapsed / 50);
+        const minCount = progress > 0.45 ? 2 : 1;
+        const maxCount = progress > 0.65 ? 4 : (progress > 0.25 ? 3 : 2);
+        const count = minCount + Math.floor(Math.random() * (maxCount - minCount + 1));
+
+        // Calibrate gravity & launch velocity to viewport height so slabs arc cleanly into upper 65%-85%
+        const gravity = h * 1.15;
+
+        for (let i = 0; i < count; i++) {
+          const isDefective = Math.random() < 0.66;
+          const defects = ['EDGE CRACK', 'SCALE PITS', 'BLOWHOLES'];
+          const defectType = isDefective ? defects[Math.floor(Math.random() * defects.length)] : null;
+
+          const slabW = Math.max(94, Math.min(144, w * 0.16));
+          const slabH = slabW * 0.62;
+
+          const startX = w * 0.14 + Math.random() * (w * 0.72);
+          const startY = h + slabH * 0.6 + i * 28;
+
+          // Target apex height between 15% and 38% from top of screen
+          const targetApexY = h * (0.15 + Math.random() * 0.23);
+          const riseDist = startY - targetApexY;
+          const vy = -Math.sqrt(2 * gravity * riseDist);
+
+          // Gentle horizontal drift toward the center
+          const centerBias = (w * 0.5 - startX) * (0.35 + Math.random() * 0.35);
+          const vx = centerBias + (Math.random() - 0.5) * (w * 0.14);
+
+          const pits = [];
+          for (let p = 0; p < 6; p++) {
+            pits.push({
+              rx: (Math.random() - 0.5) * slabW * 0.62,
+              ry: (Math.random() - 0.5) * slabH * 0.52,
+              r: 4 + Math.random() * 5.5
+            });
+          }
+
+          const slab = {
+            x: startX,
+            y: startY,
+            vx,
+            vy,
+            gravity,
+            w: slabW,
+            h: slabH,
+            angle: (Math.random() - 0.5) * 0.6,
+            vAngle: (Math.random() - 0.5) * 3.4,
+            isDefective,
+            defectType,
+            pits,
+            slashed: false,
+            sprite: null,
+            spriteW: 0,
+            spriteH: 0,
+            spriteHalfW: 0,
+            spriteHalfH: 0
+          };
+          this.bakeSlabSprite(slab);
+          this.slabs.push(slab);
+        }
+        this.app.sfx.playLaunch();
+      }
+
+      bakeSlabSprite(s) {
+        const pad = 18;
+        const dpr = this.app.dpr || 1;
+        const logW = s.w + pad * 2;
+        const logH = s.h + pad * 2;
+        const off = document.createElement('canvas');
+        off.width = Math.ceil(logW * dpr);
+        off.height = Math.ceil(logH * dpr);
+        const octx = off.getContext('2d');
+        octx.setTransform(dpr, 0, 0, dpr, logW * 0.5 * dpr, logH * 0.5 * dpr);
+
+        const hw = s.w / 2;
+        const hh = s.h / 2;
+
+        octx.shadowColor = s.isDefective ? 'rgba(249, 115, 22, 0.75)' : 'rgba(6, 182, 212, 0.55)';
+        octx.shadowBlur = 14;
+
+        const grad = octx.createLinearGradient(-hw, -hh, hw, hh);
+        if (s.isDefective) {
+          grad.addColorStop(0, '#1e293b');
+          grad.addColorStop(0.5, '#475569');
+          grad.addColorStop(1, '#0f172a');
+        } else {
+          grad.addColorStop(0, '#cbd5e1');
+          grad.addColorStop(0.45, '#ffffff');
+          grad.addColorStop(0.55, '#94a3b8');
+          grad.addColorStop(1, '#e2e8f0');
+        }
+
+        octx.fillStyle = grad;
+        octx.strokeStyle = s.isDefective ? '#f97316' : '#38bdf8';
+        octx.lineWidth = s.isDefective ? 3 : 2.2;
+        octx.beginPath();
+        octx.roundRect(-hw, -hh, s.w, s.h, 10);
+        octx.fill();
+        octx.stroke();
+        octx.shadowBlur = 0;
+
+        if (s.isDefective) {
+          if (s.defectType === 'EDGE CRACK') {
+            octx.strokeStyle = '#ef4444';
+            octx.lineWidth = 4;
+            octx.beginPath();
+            octx.moveTo(-hw, -hh * 0.2);
+            octx.lineTo(-hw * 0.38, 6);
+            octx.lineTo(-hw * 0.08, -hh * 0.32);
+            octx.lineTo(hw * 0.32, hh * 0.14);
+            octx.stroke();
+            octx.strokeStyle = '#facc15';
+            octx.lineWidth = 1.6;
+            octx.stroke();
+          } else if (s.defectType === 'SCALE PITS') {
+            for (let p = 0; p < s.pits.length; p++) {
+              const pit = s.pits[p];
+              octx.fillStyle = '#090d16';
+              octx.strokeStyle = '#f97316';
+              octx.lineWidth = 1.8;
+              octx.beginPath();
+              octx.arc(pit.rx, pit.ry, pit.r, 0, Math.PI * 2);
+              octx.fill();
+              octx.stroke();
+            }
+          } else if (s.defectType === 'BLOWHOLES') {
+            const len = Math.min(4, s.pits.length);
+            for (let p = 0; p < len; p++) {
+              const pit = s.pits[p];
+              octx.fillStyle = '#020617';
+              octx.strokeStyle = '#ef4444';
+              octx.lineWidth = 2.2;
+              octx.beginPath();
+              octx.arc(pit.rx, pit.ry, pit.r + 3, 0, Math.PI * 2);
+              octx.fill();
+              octx.stroke();
+            }
+          }
+
+          octx.fillStyle = 'rgba(11, 15, 23, 0.9)';
+          octx.beginPath();
+          octx.roundRect(-hw + 6, hh - 20, s.w - 12, 16, 4);
+          octx.fill();
+          octx.fillStyle = '#facc15';
+          octx.font = '800 10px Inter, sans-serif';
+          octx.textAlign = 'center';
+          octx.fillText(s.defectType, 0, hh - 8.5);
+        } else {
+          octx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+          octx.beginPath();
+          octx.roundRect(-hw + 10, -10, s.w - 20, 20, 5);
+          octx.fill();
+          octx.fillStyle = '#38bdf8';
+          octx.font = '800 11px Inter, sans-serif';
+          octx.textAlign = 'center';
+          octx.fillText('PRIME OK', 0, 4);
+        }
+
+        s.sprite = off;
+        s.spriteW = logW;
+        s.spriteH = logH;
+        s.spriteHalfW = logW * 0.5;
+        s.spriteHalfH = logH * 0.5;
+      }
+
+      spawnSparks(x, y, color, count = 22) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 90 + Math.random() * 290;
+          this.sparks.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 40,
+            life: 0.4 + Math.random() * 0.38,
+            maxLife: 0.78,
+            size: 2.2 + Math.random() * 3.5,
+            color
+          });
+        }
+      }
+
+      addFloatText(x, y, text, color) {
+        this.floatTexts.push({ x, y, text, color, life: 1.15 });
+      }
+
+      checkSlice(x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy || 1;
+        let slicedThisSwipe = 0;
+
+        for (let i = this.slabs.length - 1; i >= 0; i--) {
+          const s = this.slabs[i];
+          if (s.slashed) continue;
+          const hitR = Math.max(s.w, s.h) * 0.56;
+          let t = ((s.x - x1) * dx + (s.y - y1) * dy) / lenSq;
+          t = Math.max(0, Math.min(1, t));
+          const px = x1 + t * dx;
+          const py = y1 + t * dy;
+
+          if (Math.hypot(s.x - px, s.y - py) < hitR) {
+            s.slashed = true;
+            this.totalActions++;
+
+            if (s.isDefective) {
+              slicedThisSwipe++;
+              this.correctActions++;
+              const pts = 100 + (this.combo - 1) * 25;
+              this.score += pts;
+              this.combo = Math.min(this.combo + 1, 5);
+              this.app.sfx.playSlice(this.combo);
+              this.spawnSparks(s.x, s.y, '#f97316', 24);
+              this.spawnSparks(s.x, s.y, '#facc15', 14);
+              this.addFloatText(s.x, s.y - 20, `${s.defectType} +${pts}`, '#22c55e');
+
+              // Split cleanly into TWO rotating halves flying apart with gravity
+              [-1, 1].forEach((dir) => {
+                this.halves.push({
+                  x: s.x + dir * 12,
+                  y: s.y,
+                  vx: s.vx * 0.5 + dir * 155,
+                  vy: Math.min(s.vy * 0.4, -120) - 60,
+                  gravity: s.gravity,
+                  w: s.w * 0.48,
+                  h: s.h,
+                  angle: s.angle + dir * 0.25,
+                  vAngle: dir * 6.5,
+                  life: 1.15
+                });
+              });
+            } else {
+              // Sliced a clean PRIME OK slab!
+              this.score = Math.max(0, this.score - 150);
+              this.combo = 1;
+              this.flashRed = 0.5;
+              this.app.sfx.playError();
+              this.spawnSparks(s.x, s.y, '#ef4444', 20);
+              this.addFloatText(s.x, s.y - 20, '-150 YIELD LOSS!', '#ef4444');
+            }
+            this.slabs.splice(i, 1);
+          }
+        }
+
+        if (slicedThisSwipe >= 2) {
+          const bonus = slicedThisSwipe * 50;
+          this.score += bonus;
+          this.addFloatText(x2, y2 - 42, `MULTI-SLICE x${slicedThisSwipe}! +${bonus}`, '#facc15');
+        }
+      }
+
+      update(dt, w, h, tracker) {
+        this.elapsed += dt;
+        this.timeLeft = Math.max(0, this.timeLeft - dt);
+        if (this.flashRed > 0) this.flashRed = Math.max(0, this.flashRed - dt);
+
+        const now = performance.now();
+        const hands = tracker.getActiveHands(w, h);
+        let seen0 = false;
+        let seen1 = false;
+
+        // Process dual-hand swipe trails & velocity-gated slicing
+        for (let hi = 0; hi < hands.length; hi++) {
+          const hd = hands[hi];
+          if (hd.id === 0) seen0 = true;
+          else if (hd.id === 1) seen1 = true;
+
+          const trail = this.trails[hd.id];
+          const prev = this.lastHandPos[hd.id];
+          const curr = hd.index;
+
+          if (prev) {
+            const dist = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+            const speed = dist / Math.max(dt, 0.008);
+            // Fast mid-air swipe threshold (refresh-rate independent)
+            if (speed > 260 && dist > 2.5) {
+              trail.push({ x: curr.x, y: curr.y, t: now });
+              if (trail.length > 18) trail.shift();
+              this.checkSlice(prev.x, prev.y, curr.x, curr.y);
+            }
+            prev.x = curr.x;
+            prev.y = curr.y;
+          } else {
+            this.lastHandPos[hd.id] = { x: curr.x, y: curr.y };
+          }
+        }
+
+        if (!seen0) this.lastHandPos[0] = null;
+        if (!seen1) this.lastHandPos[1] = null;
+        for (let i = 0; i < 2; i++) {
+          const trail = this.trails[i];
+          while (trail.length > 0 && now - trail[0].t >= 180) {
+            trail.shift();
+          }
+        }
+
+        // Wave spawner
+        this.waveTimer -= dt;
+        if (this.waveTimer <= 0) {
+          this.spawnWave(w, h);
+          this.waveTimer = Math.max(1.15, 2.25 - this.elapsed * 0.018);
+        }
+
+        // Update parabolic slabs
+        for (let i = this.slabs.length - 1; i >= 0; i--) {
+          const s = this.slabs[i];
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.vy += s.gravity * dt;
+          s.angle += s.vAngle * dt;
+
+          // Fell below bottom edge after peaking
+          if (s.vy > 0 && s.y > h + s.h + 30) {
+            this.totalActions++;
+            if (s.isDefective) {
+              this.strikes++;
+              this.combo = 1;
+              this.flashRed = 0.55;
+              this.app.sfx.playError();
+              this.addFloatText(Math.max(120, Math.min(w - 120, s.x)), h - 65, 'CUSTOMER REJECTION!', '#ef4444');
+            } else {
+              this.correctActions++;
+              this.score += 25;
+              this.addFloatText(Math.max(100, Math.min(w - 100, s.x)), h - 65, 'PRIME SAVED +25', '#22c55e');
+            }
+            this.slabs.splice(i, 1);
+          }
+        }
+
+        // Update split halves
+        for (let i = this.halves.length - 1; i >= 0; i--) {
+          const hf = this.halves[i];
+          hf.x += hf.vx * dt;
+          hf.y += hf.vy * dt;
+          hf.vy += hf.gravity * dt;
+          hf.angle += hf.vAngle * dt;
+          hf.life -= dt;
+          if (hf.life <= 0) {
+            this.halves[i] = this.halves[this.halves.length - 1];
+            this.halves.pop();
+          }
+        }
+
+        // Update welding sparks
+        for (let i = this.sparks.length - 1; i >= 0; i--) {
+          const p = this.sparks[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 460 * dt;
+          p.life -= dt;
+          if (p.life <= 0) {
+            this.sparks[i] = this.sparks[this.sparks.length - 1];
+            this.sparks.pop();
+          }
+        }
+
+        // Update floating text
+        for (let i = this.floatTexts.length - 1; i >= 0; i--) {
+          const ft = this.floatTexts[i];
+          ft.y -= 52 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) this.floatTexts.splice(i, 1);
+        }
+
+        // End checks
+        const acc = this.totalActions > 0 ? Math.round((this.correctActions / this.totalActions) * 100) : 100;
+        if (this.strikes >= this.maxStrikes) {
+          this.app.endGame('ninja', this.score, '3 Customer Rejections! Defective slabs escaped unsliced.', 'Accuracy', `${acc}%`);
+        } else if (this.timeLeft <= 0) {
+          this.app.endGame('ninja', this.score, '60-Second AR Rolling Mill Shift Complete!', 'Accuracy', `${acc}%`);
+        }
+      }
+
+      draw(ctx, w, h, tracker) {
+        // Transparent canvas so live mirrored webcam shines through!
+        ctx.clearRect(0, 0, w, h);
+
+        // 1. Split Halves
+        if (this.halves.length > 0) {
+          ctx.fillStyle = '#334155';
+          ctx.strokeStyle = '#f97316';
+          ctx.lineWidth = 2.5;
+          for (let i = 0; i < this.halves.length; i++) {
+            const hf = this.halves[i];
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, hf.life);
+            ctx.translate(hf.x, hf.y);
+            ctx.rotate(hf.angle);
+            ctx.beginPath();
+            ctx.roundRect(-hf.w / 2, -hf.h / 2, hf.w, hf.h, 6);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // 2. Flying Steel Slabs (single drawImage per slab)
+        for (let i = 0; i < this.slabs.length; i++) {
+          this.drawSlab(ctx, this.slabs[i]);
+        }
+
+        // 3. Welding Sparks (layered alpha glow, zero shadowBlur)
+        if (this.sparks.length > 0) {
+          for (let i = 0; i < this.sparks.length; i++) {
+            const p = this.sparks[i];
+            const alpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = alpha * 0.28;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * 2.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = alpha;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // 4. Molten Plasma Blade Trails (Dual-Hand, two-pass glow without shadowBlur)
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let idx = 0; idx < 2; idx++) {
+          const trail = this.trails[idx];
+          if (trail.length < 2) continue;
+          const isLeft = idx === 0;
+          for (let i = 1; i < trail.length; i++) {
+            const p0 = trail[i - 1];
+            const p1 = trail[i];
+            const frac = i / trail.length;
+            const lw = frac * 11;
+            ctx.strokeStyle = isLeft
+              ? `rgba(249, 115, 22, ${frac * 0.34})`
+              : `rgba(6, 182, 212, ${frac * 0.34})`;
+            ctx.lineWidth = lw * 2.1;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.stroke();
+
+            ctx.strokeStyle = isLeft
+              ? `rgba(250, 204, 21, ${frac * 0.95})`
+              : `rgba(34, 211, 238, ${frac * 0.95})`;
+            ctx.lineWidth = lw;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.stroke();
+          }
+        }
+
+        // 5. Live AR Hand Fingertip Reticles
+        const hands = tracker.getActiveHands(w, h);
+        for (let idx = 0; idx < hands.length; idx++) {
+          const hd = hands[idx];
+          const col = idx === 0 ? '#facc15' : '#22d3ee';
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = 0.28;
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.arc(hd.index.x, hd.index.y, 14, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.globalAlpha = 1;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(hd.index.x, hd.index.y, 14, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(hd.index.x, hd.index.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 6. Floating Score Callouts
+        if (this.floatTexts.length > 0) {
+          ctx.font = '700 22px Rajdhani, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(11, 15, 23, 0.85)';
+          for (let i = 0; i < this.floatTexts.length; i++) {
+            const ft = this.floatTexts[i];
+            ctx.globalAlpha = Math.max(0, ft.life);
+            ctx.strokeText(ft.text, ft.x, ft.y);
+            ctx.fillStyle = ft.color;
+            ctx.fillText(ft.text, ft.x, ft.y);
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // 7. Warning Flash
+        if (this.flashRed > 0) {
+          ctx.fillStyle = `rgba(239, 68, 68, ${this.flashRed * 0.35})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+      }
+
+      drawSlab(ctx, s) {
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.angle);
+        ctx.drawImage(s.sprite, -s.spriteHalfW, -s.spriteHalfH, s.spriteW, s.spriteH);
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // 5. GAME 2: LATTICE ARCHITECT (3D AR Unit Cell Sprint over Live Webcam)
+    // =========================================================================
+    const LATTICE_LEVELS = [
+      {
+        name: 'BCC (α-Iron)',
+        fact: 'Body-Centered Cubic: Pinch Iron (Fe) atoms into the corners & center.',
+        edges: [
+          [[-1,-1,-1],[1,-1,-1]], [[1,-1,-1],[1,1,-1]], [[1,1,-1],[-1,1,-1]], [[-1,1,-1],[-1,-1,-1]],
+          [[-1,-1,1],[1,-1,1]], [[1,-1,1],[1,1,1]], [[1,1,1],[-1,1,1]], [[-1,1,1],[-1,-1,1]],
+          [[-1,-1,-1],[-1,-1,1]], [[1,-1,-1],[1,-1,1]], [[1,1,-1],[1,1,1]], [[-1,1,-1],[-1,1,1]]
+        ],
+        fixed: [
+          { x: -1, y: -1, z: -1, el: 'Fe' }, { x:  1, y: -1, z: -1, el: 'Fe' },
+          { x: -1, y:  1, z: -1, el: 'Fe' }, { x:  1, y:  1, z: -1, el: 'Fe' }
+        ],
+        targets: [
+          { x:  0, y:  0, z:  0, el: 'Fe' },
+          { x: -1, y: -1, z:  1, el: 'Fe' },
+          { x:  1, y: -1, z:  1, el: 'Fe' },
+          { x: -1, y:  1, z:  1, el: 'Fe' },
+          { x:  1, y:  1, z:  1, el: 'Fe' }
+        ]
+      },
+      {
+        name: 'FCC (γ-Iron)',
+        fact: 'Face-Centered Cubic: Snap Iron (Fe) atoms onto all 6 cube faces.',
+        edges: [
+          [[-1,-1,-1],[1,-1,-1]], [[1,-1,-1],[1,1,-1]], [[1,1,-1],[-1,1,-1]], [[-1,1,-1],[-1,-1,-1]],
+          [[-1,-1,1],[1,-1,1]], [[1,-1,1],[1,1,1]], [[1,1,1],[-1,1,1]], [[-1,1,1],[-1,-1,1]],
+          [[-1,-1,-1],[-1,-1,1]], [[1,-1,-1],[1,-1,1]], [[1,1,-1],[1,1,1]], [[-1,1,-1],[-1,1,1]]
+        ],
+        fixed: [
+          { x: -1, y: -1, z: -1, el: 'Fe' }, { x:  1, y: -1, z: -1, el: 'Fe' },
+          { x: -1, y:  1, z: -1, el: 'Fe' }, { x:  1, y:  1, z: -1, el: 'Fe' },
+          { x: -1, y: -1, z:  1, el: 'Fe' }, { x:  1, y: -1, z:  1, el: 'Fe' },
+          { x: -1, y:  1, z:  1, el: 'Fe' }, { x:  1, y:  1, z:  1, el: 'Fe' }
+        ],
+        targets: [
+          { x:  0, y:  0, z:  1, el: 'Fe' }, { x:  0, y:  0, z: -1, el: 'Fe' },
+          { x:  1, y:  0, z:  0, el: 'Fe' }, { x: -1, y:  0, z:  0, el: 'Fe' },
+          { x:  0, y:  1, z:  0, el: 'Fe' }, { x:  0, y: -1, z:  0, el: 'Fe' }
+        ]
+      },
+      {
+        name: 'HCP (Titanium)',
+        fact: 'Hexagonal Close-Packed: Snap Titanium (Ti) atoms into mid-plane & cap centers.',
+        edges: (() => {
+          const e = [];
+          for (let i = 0; i < 6; i++) {
+            const a1 = (i * Math.PI) / 3;
+            const a2 = ((i + 1) * Math.PI) / 3;
+            const x1 = Math.cos(a1) * 1.15, z1 = Math.sin(a1) * 1.15;
+            const x2 = Math.cos(a2) * 1.15, z2 = Math.sin(a2) * 1.15;
+            e.push([[x1, -1, z1], [x2, -1, z2]]);
+            e.push([[x1,  1, z1], [x2,  1, z2]]);
+            e.push([[x1, -1, z1], [x1,  1, z1]]);
+          }
+          return e;
+        })(),
+        fixed: (() => {
+          const f = [];
+          for (let i = 0; i < 6; i++) {
+            const a = (i * Math.PI) / 3;
+            const x = Math.cos(a) * 1.15, z = Math.sin(a) * 1.15;
+            f.push({ x, y: -1, z, el: 'Ti' });
+            f.push({ x, y:  1, z, el: 'Ti' });
+          }
+          return f;
+        })(),
+        targets: [
+          { x:  0,    y: -1, z:  0,    el: 'Ti' },
+          { x:  0,    y:  1, z:  0,    el: 'Ti' },
+          { x:  0.55, y:  0, z:  0.32, el: 'Ti' },
+          { x: -0.55, y:  0, z:  0.32, el: 'Ti' },
+          { x:  0,    y:  0, z: -0.62, el: 'Ti' }
+        ]
+      },
+      {
+        name: 'Cementite / Fe-C',
+        fact: 'Interstitial Steel: Pinch glowing Carbon (C) atoms into octahedral sites!',
+        edges: [
+          [[-1,-1,-1],[1,-1,-1]], [[1,-1,-1],[1,1,-1]], [[1,1,-1],[-1,1,-1]], [[-1,1,-1],[-1,-1,-1]],
+          [[-1,-1,1],[1,-1,1]], [[1,-1,1],[1,1,1]], [[1,1,1],[-1,1,1]], [[-1,1,1],[-1,-1,1]],
+          [[-1,-1,-1],[-1,-1,1]], [[1,-1,-1],[1,-1,1]], [[1,1,-1],[1,1,1]], [[-1,1,-1],[-1,1,1]]
+        ],
+        fixed: [
+          { x: -1, y: -1, z: -1, el: 'Fe' }, { x:  1, y: -1, z: -1, el: 'Fe' },
+          { x: -1, y:  1, z: -1, el: 'Fe' }, { x:  1, y:  1, z: -1, el: 'Fe' },
+          { x: -1, y: -1, z:  1, el: 'Fe' }, { x:  1, y: -1, z:  1, el: 'Fe' },
+          { x: -1, y:  1, z:  1, el: 'Fe' }, { x:  1, y:  1, z:  1, el: 'Fe' }
+        ],
+        targets: [
+          { x:  0, y:  0, z:  0, el: 'C' },
+          { x:  0, y: -1, z:  1, el: 'C' },
+          { x:  1, y:  0, z:  1, el: 'C' },
+          { x: -1, y:  0, z: -1, el: 'C' }
+        ]
+      }
+    ];
+
+    const ELEMENT_STYLE = {
+      Fe: { color: '#06b6d4', fixedColor: '#94a3b8', r: 20, label: 'Fe' },
+      Ti: { color: '#a78bfa', fixedColor: '#94a3b8', r: 19, label: 'Ti' },
+      C:  { color: '#f97316', fixedColor: '#facc15', r: 15, label: 'C' }
+    };
+
+    class LatticeArchitectGame {
+      constructor(app) {
+        this.app = app;
+        this.duration = 75;
+        this.timeLeft = 75;
+        this.score = 0;
+        this.streak = 0;
+        this.levelIdx = 0;
+        this.structuresBuilt = 0;
+
+        this.yaw = 0.55;
+        this.pitch = 0.36;
+
+        // Pinch-held atom state (supports grabbing with either hand)
+        this.heldHandId = null;
+        this.heldEl = null;
+        this.heldPos = { x: 0, y: 0 };
+        this.lastTiltPalm = null;
+
+        this.pulse = 0;
+        this.levelTransitionTimer = 0;
+        this.particles = [];
+        this.floatTexts = [];
+
+        // Pre-baked offscreen caches for 60fps zero-gradient rendering
+        this.sphereSprites = {};
+        this.bakeSphereSprites();
+        this.haloSprite = null;
+        this.haloW = 0;
+        this.haloH = 0;
+        this.haloR = 0;
+
+        // Pre-allocated projection & node sort buffers
+        this._projTmp = { sx: 0, sy: 0, z: 0, persp: 1 };
+        this._projTmpB = { sx: 0, sy: 0, z: 0, persp: 1 };
+        this._nodes = [];
+        this._trays = [
+          { el: 'Fe', cx: 0, cy: 0, r: 26, title: 'IRON' },
+          { el: 'Ti', cx: 0, cy: 0, r: 26, title: 'TITANIUM' },
+          { el: 'C',  cx: 0, cy: 0, r: 26, title: 'CARBON' }
+        ];
+
+        this.loadLevel(0);
+      }
+
+      bakeSphereSprites() {
+        const size = 96;
+        const half = size * 0.5;
+        const r = 44;
+        for (const el of Object.keys(ELEMENT_STYLE)) {
+          const st = ELEMENT_STYLE[el];
+          for (const fixed of [false, true]) {
+            const key = fixed ? `${el}_fixed` : el;
+            const col = fixed ? st.fixedColor : st.color;
+            const off = document.createElement('canvas');
+            off.width = size;
+            off.height = size;
+            const octx = off.getContext('2d');
+            const grad = octx.createRadialGradient(half - r * 0.35, half - r * 0.35, r * 0.1, half, half, r);
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.35, col);
+            grad.addColorStop(1, '#0f172a');
+            octx.fillStyle = grad;
+            octx.beginPath();
+            octx.arc(half, half, r, 0, Math.PI * 2);
+            octx.fill();
+
+            octx.fillStyle = '#0b0f17';
+            octx.font = `800 ${Math.round(r * 0.72)}px Inter, sans-serif`;
+            octx.textAlign = 'center';
+            octx.textBaseline = 'middle';
+            octx.fillText(st.label, half, half + 2);
+            this.sphereSprites[key] = off;
+          }
+        }
+      }
+
+      ensureHaloSprite(w, h) {
+        if (this.haloSprite && this.haloW === w && this.haloH === h) return;
+        this.haloW = w;
+        this.haloH = h;
+        const haloR = Math.min(w, h) * 0.33;
+        this.haloR = haloR;
+        const size = Math.ceil(haloR * 2) + 4;
+        const half = size * 0.5;
+        const off = document.createElement('canvas');
+        off.width = size;
+        off.height = size;
+        const octx = off.getContext('2d');
+        const haloGrad = octx.createRadialGradient(half, half, haloR * 0.1, half, half, haloR);
+        haloGrad.addColorStop(0, 'rgba(11, 15, 23, 0.58)');
+        haloGrad.addColorStop(0.75, 'rgba(11, 15, 23, 0.32)');
+        haloGrad.addColorStop(1, 'rgba(11, 15, 23, 0)');
+        octx.fillStyle = haloGrad;
+        octx.beginPath();
+        octx.arc(half, half, haloR, 0, Math.PI * 2);
+        octx.fill();
+        this.haloSprite = off;
+      }
+
+      loadLevel(idx) {
+        this.levelIdx = idx % LATTICE_LEVELS.length;
+        const tpl = LATTICE_LEVELS[this.levelIdx];
+        this.level = {
+          name: tpl.name,
+          fact: tpl.fact,
+          edges: tpl.edges,
+          fixed: tpl.fixed,
+          targets: tpl.targets.map((t) => ({ ...t, filled: false }))
+        };
+
+        const needed = tpl.fixed.length + tpl.targets.length;
+        while (this._nodes.length < needed) {
+          this._nodes.push({ kind: 'fixed', el: 'Fe', filled: false, sx: 0, sy: 0, z: 0, persp: 1 });
+        }
+      }
+
+      getHUDState() {
+        let filled = 0;
+        const targets = this.level.targets;
+        for (let i = 0; i < targets.length; i++) {
+          if (targets[i].filled) filled++;
+        }
+        return {
+          score: this.score,
+          subLabel: 'Structure',
+          subVal: this.level.name,
+          subColor: 'text-cyan-300',
+          timerLabel: '3D AR SPRINT',
+          timeLeft: this.timeLeft,
+          duration: this.duration,
+          rightLabel: 'Atoms',
+          rightText: `${filled} / ${targets.length}`,
+          fact: this.level.fact,
+          mode: 'lattice'
+        };
+      }
+
+      // Floating side trays on left (Fe/Ti) and right (C) edges
+      getSideTrays(w, h) {
+        const padX = Math.max(46, Math.min(76, w * 0.08));
+        const midY = h * 0.54;
+        this._trays[0].cx = padX;
+        this._trays[0].cy = midY - 46;
+        this._trays[1].cx = padX;
+        this._trays[1].cy = midY + 46;
+        this._trays[2].cx = w - padX;
+        this._trays[2].cy = midY;
+        return this._trays;
+      }
+
+      projectInto(x, y, z, w, h, cosY, sinY, cosX, sinX, scale, out) {
+        const x1 = x * cosY - z * sinY;
+        const z1 = x * sinY + z * cosY;
+        const y2 = y * cosX - z1 * sinX;
+        const z2 = y * sinX + z1 * cosX;
+        const fov = 4.4;
+        const persp = fov / (fov + z2 + 1.6);
+        out.sx = w * 0.5 + x1 * scale * persp;
+        out.sy = h * 0.52 + y2 * scale * persp;
+        out.z = z2;
+        out.persp = persp;
+      }
+
+      project(x, y, z, w, h) {
+        const out = { sx: 0, sy: 0, z: 0, persp: 1 };
+        this.projectInto(
+          x, y, z, w, h,
+          Math.cos(this.yaw), Math.sin(this.yaw),
+          Math.cos(this.pitch), Math.sin(this.pitch),
+          Math.min(w, h) * 0.21,
+          out
+        );
+        return out;
+      }
+
+      spawnBurst(x, y, color) {
+        for (let i = 0; i < 20; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 70 + Math.random() * 190;
+          this.particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 0.55,
+            color
+          });
+        }
+      }
+
+      addFloatText(x, y, text, color) {
+        this.floatTexts.push({ x, y, text, color, life: 1.15 });
+      }
+
+      trySnap(px, py, w, h) {
+        if (!this.heldEl || this.levelTransitionTimer > 0) return false;
+        let best = null;
+        let bestDist = 64; // Generous magnetic snap radius for smooth AR feel
+
+        for (const t of this.level.targets) {
+          if (t.filled || t.el !== this.heldEl) continue;
+          const proj = this.project(t.x, t.y, t.z, w, h);
+          const d = Math.hypot(px - proj.sx, py - proj.sy);
+          if (d < bestDist) {
+            bestDist = d;
+            best = { target: t, proj };
+          }
+        }
+
+        if (best) {
+          best.target.filled = true;
+          this.streak++;
+          const pts = 100 + Math.min(this.streak * 20, 100);
+          this.score += pts;
+          const filled = this.level.targets.filter((t) => t.filled).length;
+          this.app.sfx.playMagnetLock(filled);
+          this.spawnBurst(best.proj.sx, best.proj.sy, ELEMENT_STYLE[best.target.el].color);
+          this.addFloatText(best.proj.sx, best.proj.sy - 22, `${best.target.el} LOCKED +${pts}`, '#22c55e');
+
+          if (filled === this.level.targets.length) {
+            this.structuresBuilt++;
+            this.score += 250;
+            this.timeLeft = Math.min(this.duration, this.timeLeft + 10);
+            this.app.sfx.playLevelComplete();
+            this.addFloatText(w / 2, h * 0.25, `${this.level.name} COMPLETE! +250 & +10s`, '#facc15');
+            this.levelTransitionTimer = 0.8;
+          }
+          return true;
+        }
+        return false;
+      }
+
+      update(dt, w, h, tracker) {
+        this.pulse += dt * 4.2;
+
+        if (this.levelTransitionTimer > 0) {
+          this.levelTransitionTimer -= dt;
+          if (this.levelTransitionTimer <= 0) {
+            this.loadLevel(this.levelIdx + 1);
+          }
+        } else {
+          this.timeLeft = Math.max(0, this.timeLeft - dt);
+        }
+
+        // Gentle auto-rotation (slows down while holding an atom for easy snapping)
+        this.yaw += dt * (this.heldEl ? 0.1 : 0.42);
+
+        const hands = tracker.getActiveHands(w, h);
+        const trays = this.getSideTrays(w, h);
+
+        // 1. Handle Pinch-and-Drag Atom Grabbing
+        if (this.heldHandId !== null) {
+          const holder = hands.find((hd) => hd.id === this.heldHandId);
+          if (!holder) {
+            this.heldHandId = null;
+            this.heldEl = null;
+          } else {
+            this.heldPos = { x: holder.pinch.x, y: holder.pinch.y };
+            if (this.trySnap(holder.pinch.x, holder.pinch.y, w, h)) {
+              this.heldHandId = null;
+              this.heldEl = null;
+            } else if (!holder.pinching) {
+              // Released pinch
+              this.trySnap(holder.pinch.x, holder.pinch.y, w, h);
+              this.heldHandId = null;
+              this.heldEl = null;
+            }
+          }
+        } else {
+          // Check if any hand just started pinching over a side tray atom
+          for (const hd of hands) {
+            if (hd.pinching && !hd.prevPinching) {
+              for (const tr of trays) {
+                if (Math.hypot(hd.pinch.x - tr.cx, hd.pinch.y - tr.cy) <= tr.r + 36) {
+                  this.heldHandId = hd.id;
+                  this.heldEl = tr.el;
+                  this.heldPos = { x: hd.pinch.x, y: hd.pinch.y };
+                  break;
+                }
+              }
+              if (this.heldEl) break;
+            }
+          }
+        }
+
+        // 2. Second open hand gently tilts the 3D crystal angle
+        const tiltHand = hands.find((hd) => hd.id !== this.heldHandId && !hd.pinching);
+        if (tiltHand) {
+          if (this.lastTiltPalm) {
+            const dx = tiltHand.palm.x - this.lastTiltPalm.x;
+            const dy = tiltHand.palm.y - this.lastTiltPalm.y;
+            if (Math.abs(dx) > 1.5) this.yaw += dx * 0.006;
+            if (Math.abs(dy) > 1.5) this.pitch = Math.max(-1.05, Math.min(1.05, this.pitch + dy * 0.005));
+          }
+          this.lastTiltPalm = { x: tiltHand.palm.x, y: tiltHand.palm.y };
+        } else {
+          this.lastTiltPalm = null;
+        }
+
+        // Particles & float texts
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) {
+            this.particles[i] = this.particles[this.particles.length - 1];
+            this.particles.pop();
+          }
+        }
+        for (let i = this.floatTexts.length - 1; i >= 0; i--) {
+          const ft = this.floatTexts[i];
+          ft.y -= 44 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) this.floatTexts.splice(i, 1);
+        }
+
+        if (this.timeLeft <= 0) {
+          this.app.endGame('lattice', this.score, '75-Second 3D AR Crystal Sprint Finished!', 'Cells Built', `${this.structuresBuilt}`);
+        }
+      }
+
+      drawSphere(ctx, x, y, r, el, isFixed = false) {
+        const sprite = this.sphereSprites[isFixed ? `${el}_fixed` : el] || this.sphereSprites.Fe;
+        ctx.drawImage(sprite, x - r, y - r, r * 2, r * 2);
+      }
+
+      draw(ctx, w, h, tracker) {
+        ctx.clearRect(0, 0, w, h);
+
+        // 1. Cached Translucent Circular AR Halo behind 3D Crystal
+        this.ensureHaloSprite(w, h);
+        const hs = this.haloSprite.width;
+        ctx.drawImage(this.haloSprite, w * 0.5 - hs * 0.5, h * 0.52 - hs * 0.5);
+
+        // Precompute trig once per frame for all 3D projections
+        const cosY = Math.cos(this.yaw), sinY = Math.sin(this.yaw);
+        const cosX = Math.cos(this.pitch), sinX = Math.sin(this.pitch);
+        const scale = Math.min(w, h) * 0.21;
+
+        // 2. 3D Wireframe Lattice Edges (single batched path)
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.6)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        const edges = this.level.edges;
+        for (let i = 0; i < edges.length; i++) {
+          const p1 = edges[i][0];
+          const p2 = edges[i][1];
+          this.projectInto(p1[0], p1[1], p1[2], w, h, cosY, sinY, cosX, sinX, scale, this._projTmp);
+          this.projectInto(p2[0], p2[1], p2[2], w, h, cosY, sinY, cosX, sinX, scale, this._projTmpB);
+          ctx.moveTo(this._projTmp.sx, this._projTmp.sy);
+          ctx.lineTo(this._projTmpB.sx, this._projTmpB.sy);
+        }
+        ctx.stroke();
+
+        // 3. Depth-Sorted Fixed Atoms & Target Sockets (zero object allocation)
+        const fixed = this.level.fixed;
+        const targets = this.level.targets;
+        const totalNodes = fixed.length + targets.length;
+        let idx = 0;
+        let neededEl = null;
+
+        for (let i = 0; i < fixed.length; i++) {
+          const f = fixed[i];
+          const node = this._nodes[idx++];
+          node.kind = 'fixed';
+          node.el = f.el;
+          node.filled = true;
+          this.projectInto(f.x, f.y, f.z, w, h, cosY, sinY, cosX, sinX, scale, node);
+        }
+        for (let i = 0; i < targets.length; i++) {
+          const t = targets[i];
+          if (!t.filled && !neededEl) neededEl = t.el;
+          const node = this._nodes[idx++];
+          node.kind = 'target';
+          node.el = t.el;
+          node.filled = t.filled;
+          this.projectInto(t.x, t.y, t.z, w, h, cosY, sinY, cosX, sinX, scale, node);
+        }
+
+        const activeNodes = this._nodes.slice(0, totalNodes);
+        activeNodes.sort((a, b) => b.z - a.z);
+
+        const pulseScale = 1 + Math.sin(this.pulse) * 0.16;
+        for (let i = 0; i < activeNodes.length; i++) {
+          const n = activeNodes[i];
+          const st = ELEMENT_STYLE[n.el] || ELEMENT_STYLE.Fe;
+          if (n.kind === 'fixed') {
+            this.drawSphere(ctx, n.sx, n.sy, (st.r - 3) * n.persp, n.el, true);
+          } else if (n.filled) {
+            this.drawSphere(ctx, n.sx, n.sy, st.r * n.persp, n.el, false);
+          } else {
+            const r = st.r * n.persp * pulseScale;
+            ctx.fillStyle = 'rgba(6, 182, 212, 0.18)';
+            ctx.beginPath();
+            ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = st.color;
+            ctx.globalAlpha = 0.25;
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.globalAlpha = 1;
+            ctx.lineWidth = 2.8;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+
+        // 4. Floating Side Atom Trays (Left: Fe & Ti, Right: C)
+        const trays = this.getSideTrays(w, h);
+        ctx.font = '700 10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        for (let i = 0; i < trays.length; i++) {
+          const tr = trays[i];
+          const st = ELEMENT_STYLE[tr.el];
+          const isNeeded = tr.el === neededEl;
+
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+          ctx.beginPath();
+          ctx.arc(tr.cx, tr.cy, tr.r + 10, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (isNeeded) {
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.32)';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.arc(tr.cx, tr.cy, tr.r + 10, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          ctx.strokeStyle = isNeeded ? '#facc15' : 'rgba(148, 163, 184, 0.35)';
+          ctx.lineWidth = isNeeded ? 3 : 1.5;
+          ctx.beginPath();
+          ctx.arc(tr.cx, tr.cy, tr.r + 10, 0, Math.PI * 2);
+          ctx.stroke();
+
+          this.drawSphere(ctx, tr.cx, tr.cy, tr.r, tr.el, false);
+
+          ctx.fillStyle = isNeeded ? '#facc15' : '#cbd5e1';
+          ctx.fillText(tr.title, tr.cx, tr.cy + tr.r + 22);
+        }
+
+        // 5. Currently Held Atom
+        if (this.heldEl) {
+          const st = ELEMENT_STYLE[this.heldEl];
+          const hr = st.r * 1.25;
+          ctx.fillStyle = st.color;
+          ctx.globalAlpha = 0.22;
+          ctx.beginPath();
+          ctx.arc(this.heldPos.x, this.heldPos.y, hr + 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          this.drawSphere(ctx, this.heldPos.x, this.heldPos.y, hr, this.heldEl, false);
+        }
+
+        // 6. Dual-Hand AR Pinch Reticles
+        const hands = tracker.getActiveHands(w, h);
+        for (let i = 0; i < hands.length; i++) {
+          const hd = hands[i];
+          const col = hd.pinching ? '#facc15' : '#22d3ee';
+          const rad = hd.pinching ? 12 : 18;
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = 0.28;
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.arc(hd.pinch.x, hd.pinch.y, rad, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.globalAlpha = 1;
+          ctx.lineWidth = hd.pinching ? 3.5 : 2.5;
+          ctx.beginPath();
+          ctx.arc(hd.pinch.x, hd.pinch.y, rad, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(hd.pinch.x, hd.pinch.y, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 7. Particles & Floating Callouts
+        if (this.particles.length > 0) {
+          for (let i = 0; i < this.particles.length; i++) {
+            const p = this.particles[i];
+            ctx.globalAlpha = Math.max(0, p.life / 0.55);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        if (this.floatTexts.length > 0) {
+          ctx.font = '700 20px Rajdhani, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(11, 15, 23, 0.85)';
+          for (let i = 0; i < this.floatTexts.length; i++) {
+            const ft = this.floatTexts[i];
+            ctx.globalAlpha = Math.max(0, ft.life);
+            ctx.strokeText(ft.text, ft.x, ft.y);
+            ctx.fillStyle = ft.color;
+            ctx.fillText(ft.text, ft.x, ft.y);
+          }
+          ctx.globalAlpha = 1;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. ARCADE APP CONTROLLER (Single 60fps rAF Loop, Cached DOM, Pure CV Flow)
+    // =========================================================================
+    class ArcadeApp {
+      constructor() {
+        this.storage = new SafeStorage();
+        this.sfx = new SoundFX();
+
+        this.canvas = document.getElementById('game-canvas');
+        this.ctx = this.canvas.getContext('2d', { alpha: true });
+
+        this.cvEls = {
+          dot: document.getElementById('cv-status-dot'),
+          label: document.getElementById('cv-status-text'),
+          pill: document.getElementById('cv-status-pill')
+        };
+        this.lastCVStatus = null;
+        this.lastCVText = null;
+
+        this.hudEls = {
+          score: document.getElementById('hud-score'),
+          subLabel: document.getElementById('hud-sub-label'),
+          subVal: document.getElementById('hud-sub-val'),
+          timerLabel: document.getElementById('hud-timer-label'),
+          timerVal: document.getElementById('hud-timer-val'),
+          timerBar: document.getElementById('hud-timer-bar'),
+          rightLabel: document.getElementById('hud-right-label'),
+          rightVal: document.getElementById('hud-right-val'),
+          factPill: document.getElementById('lattice-fact-pill')
+        };
+        this.lastHUD = {
+          score: null,
+          subLabel: null,
+          subVal: null,
+          subColor: null,
+          timerLabel: null,
+          timerSec: null,
+          timerScale: null,
+          rightLabel: null,
+          rightKey: null,
+          fact: null
+        };
+
+        this.tracker = new HandTracker(
+          document.getElementById('ar-video'),
+          (status, text) => this.updateCVStatusPill(status, text)
+        );
+
+        this.activeGame = null;
+        this.activeGameId = null;
+        this.hubLbTab = 'ninja';
+        this.lastScore = 0;
+        this.logicalW = window.innerWidth;
+        this.logicalH = window.innerHeight;
+        this.dpr = 1;
+        this.lastFrame = performance.now();
+        this.toastTimer = null;
+        this._loopBound = (t) => this.loop(t);
+
+        this.bindUIEvents();
+        this.resize();
+        this.renderHub();
+        requestAnimationFrame(this._loopBound);
+      }
+
+      bindUIEvents() {
+        window.addEventListener('resize', () => this.resize());
+
+        // Camera Permission Gate Button
+        const btnCam = document.getElementById('btn-enable-camera');
+        btnCam.addEventListener('click', async () => {
+          this.sfx.unlock();
+          btnCam.disabled = true;
+          btnCam.textContent = 'Starting Camera...';
+          const errBox = document.getElementById('camera-error-box');
+          errBox.classList.add('hidden');
+
+          try {
+            await this.tracker.start();
+            document.getElementById('screen-camera-gate').classList.add('hidden');
+            this.showHub();
+            this.showToast('AR Webcam Ready! Show your hand to play.');
+          } catch (err) {
+            errBox.textContent = err.message;
+            errBox.classList.remove('hidden');
+            btnCam.disabled = false;
+            btnCam.textContent = 'Retry Camera';
+          }
+        });
+
+        // Menu Navigation & Game Launchers
+        document.getElementById('btn-launch-ninja').addEventListener('click', () => this.startGame('ninja'));
+        document.getElementById('btn-launch-lattice').addEventListener('click', () => this.startGame('lattice'));
+        document.getElementById('btn-nav-hub').addEventListener('click', () => this.showHub());
+        document.getElementById('btn-back-hub').addEventListener('click', () => this.showHub());
+        document.getElementById('btn-play-again').addEventListener('click', () => {
+          if (this.activeGameId) this.startGame(this.activeGameId);
+        });
+
+        // Hub Leaderboard Tabs & Clear
+        document.getElementById('tab-lb-ninja').addEventListener('click', () => {
+          this.hubLbTab = 'ninja';
+          this.renderHubLeaderboard();
+        });
+        document.getElementById('tab-lb-lattice').addEventListener('click', () => {
+          this.hubLbTab = 'lattice';
+          this.renderHubLeaderboard();
+        });
+        document.getElementById('btn-clear-lb').addEventListener('click', () => {
+          this.storage.clearLeaderboard(this.hubLbTab);
+          this.renderHub();
+          this.showToast('Leaderboard cleared.');
+        });
+
+        // Save Score
+        document.getElementById('btn-save-score').addEventListener('click', () => {
+          const input = document.getElementById('go-name-input');
+          this.storage.saveScore(this.activeGameId, input.value, this.lastScore);
+          this.renderLeaderboardList(document.getElementById('go-lb-list'), this.activeGameId);
+          document.getElementById('go-save-row').classList.add('hidden');
+          this.showToast('Score saved!');
+        });
+
+        // Mute Toggle
+        document.getElementById('btn-mute').addEventListener('click', () => {
+          const muted = this.sfx.toggleMute();
+          document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+          document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+          this.showToast(muted ? 'Audio Muted' : 'Audio Enabled');
+        });
+      }
+
+      resize() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const rawDpr = window.devicePixelRatio || 1;
+        const dpr = Math.min(rawDpr, (w * h > 1400000) ? 1.25 : 1.5);
+
+        this.dpr = dpr;
+        this.logicalW = w;
+        this.logicalH = h;
+        this.canvas.width = Math.round(w * dpr);
+        this.canvas.height = Math.round(h * dpr);
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      updateCVStatusPill(status, text) {
+        if (status === this.lastCVStatus && text === this.lastCVText) return;
+        this.lastCVStatus = status;
+        this.lastCVText = text;
+
+        const { dot, label, pill } = this.cvEls;
+        label.textContent = text;
+        if (status === 'locked') {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-green-400 shadow-[0_0_8px_#22c55e]';
+          pill.classList.add('border-green-500/50', 'text-green-200');
+          pill.classList.remove('border-slate-700', 'border-red-500/50');
+        } else if (status === 'active') {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse';
+          pill.classList.remove('border-green-500/50', 'text-green-200', 'border-red-500/50');
+          pill.classList.add('border-slate-700');
+        } else if (status === 'error') {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-red-500';
+          pill.classList.add('border-red-500/50');
+        } else {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-yellow-400 animate-ping';
+        }
+      }
+
+      showToast(msg) {
+        const wrap = document.getElementById('toast-wrap');
+        document.getElementById('toast-text').textContent = msg;
+        wrap.classList.remove('opacity-0');
+        wrap.classList.add('opacity-100');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => {
+          wrap.classList.remove('opacity-100');
+          wrap.classList.add('opacity-0');
+        }, 2800);
+      }
+
+      renderHub() {
+        document.getElementById('hub-best-ninja').textContent = this.storage.getBestScore('ninja').toLocaleString();
+        document.getElementById('hub-best-lattice').textContent = this.storage.getBestScore('lattice').toLocaleString();
+        this.renderHubLeaderboard();
+      }
+
+      renderHubLeaderboard() {
+        const tabNinja = document.getElementById('tab-lb-ninja');
+        const tabLattice = document.getElementById('tab-lb-lattice');
+        if (this.hubLbTab === 'ninja') {
+          tabNinja.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-orange-500/20 text-orange-300 border border-orange-500/40';
+          tabLattice.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-slate-400 hover:text-slate-200';
+        } else {
+          tabLattice.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+          tabNinja.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-slate-400 hover:text-slate-200';
+        }
+        this.renderLeaderboardList(document.getElementById('hub-lb-list'), this.hubLbTab);
+      }
+
+      renderLeaderboardList(el, gameId) {
+        const list = this.storage.getLeaderboard(gameId);
+        if (list.length === 0) {
+          el.innerHTML = `<div class="text-slate-400 italic py-2 text-center">No scores yet. Play a round to claim #1!</div>`;
+          return;
+        }
+        el.innerHTML = list.map((item, idx) => `
+          <div class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800">
+            <div class="flex items-center gap-2">
+              <span class="w-5 font-display font-bold ${idx === 0 ? 'text-yellow-400' : idx === 1 ? 'text-slate-300' : idx === 2 ? 'text-orange-400' : 'text-slate-500'}">#${idx + 1}</span>
+              <span class="font-semibold text-slate-100">${item.name}</span>
+            </div>
+            <span class="font-display font-bold text-cyan-300">${item.score.toLocaleString()}</span>
+          </div>
+        `).join('');
+      }
+
+      showHub() {
+        this.activeGame = null;
+        this.ctx.clearRect(0, 0, this.logicalW, this.logicalH);
+        document.getElementById('screen-game-hud').classList.add('hidden');
+        document.getElementById('screen-game-hud').classList.remove('flex');
+        document.getElementById('screen-gameover').classList.add('hidden');
+        document.getElementById('screen-gameover').classList.remove('flex');
+        document.getElementById('btn-nav-hub').classList.add('hidden');
+        document.getElementById('btn-nav-hub').classList.remove('flex');
+        document.getElementById('screen-hub').classList.remove('hidden');
+        document.getElementById('screen-hub').classList.add('flex');
+        this.renderHub();
+      }
+
+      startGame(gameId) {
+        this.sfx.unlock();
+        this.activeGameId = gameId;
+
+        document.getElementById('screen-hub').classList.add('hidden');
+        document.getElementById('screen-hub').classList.remove('flex');
+        document.getElementById('screen-gameover').classList.add('hidden');
+        document.getElementById('screen-gameover').classList.remove('flex');
+        document.getElementById('screen-game-hud').classList.remove('hidden');
+        document.getElementById('screen-game-hud').classList.add('flex');
+        document.getElementById('btn-nav-hub').classList.remove('hidden');
+        document.getElementById('btn-nav-hub').classList.add('flex');
+
+        const factBar = document.getElementById('lattice-fact-bar');
+        if (gameId === 'lattice') {
+          factBar.classList.remove('hidden');
+          factBar.classList.add('flex');
+        } else {
+          factBar.classList.add('hidden');
+          factBar.classList.remove('flex');
+        }
+
+        this.resize();
+        for (const k in this.lastHUD) this.lastHUD[k] = null;
+        this.activeGame = gameId === 'ninja' ? new RollingMillGame(this) : new LatticeArchitectGame(this);
+        this.lastFrame = performance.now();
+      }
+
+      endGame(gameId, score, reason, statLabel, statVal) {
+        this.activeGame = null;
+        this.lastScore = score;
+        const prevBest = this.storage.getBestScore(gameId);
+        const isHigh = score > 0 && score > prevBest;
+
+        document.getElementById('go-highscore-badge').classList.toggle('hidden', !isHigh);
+        document.getElementById('go-title').textContent = gameId === 'ninja' ? 'MILL SHIFT OVER' : '3D SPRINT COMPLETE';
+        document.getElementById('go-reason').textContent = reason;
+        document.getElementById('go-score').textContent = score.toLocaleString();
+        document.getElementById('go-stat-label').textContent = statLabel;
+        document.getElementById('go-stat-val').textContent = statVal;
+        document.getElementById('go-save-row').classList.remove('hidden');
+        document.getElementById('go-name-input').value = '';
+
+        this.renderLeaderboardList(document.getElementById('go-lb-list'), gameId);
+
+        const modal = document.getElementById('screen-gameover');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      updateHUD(hud) {
+        const el = this.hudEls;
+        const prev = this.lastHUD;
+
+        if (prev.score !== hud.score) {
+          prev.score = hud.score;
+          el.score.textContent = hud.score.toLocaleString();
+        }
+        if (prev.subLabel !== hud.subLabel) {
+          prev.subLabel = hud.subLabel;
+          el.subLabel.textContent = hud.subLabel;
+        }
+        if (prev.subVal !== hud.subVal) {
+          prev.subVal = hud.subVal;
+          el.subVal.textContent = hud.subVal;
+        }
+        if (prev.subColor !== hud.subColor) {
+          prev.subColor = hud.subColor;
+          el.subVal.className = `font-display font-bold text-lg sm:text-2xl leading-none ${hud.subColor}`;
+        }
+        if (prev.timerLabel !== hud.timerLabel) {
+          prev.timerLabel = hud.timerLabel;
+          el.timerLabel.textContent = hud.timerLabel;
+        }
+
+        const timerSec = Math.ceil(hud.timeLeft);
+        if (prev.timerSec !== timerSec) {
+          prev.timerSec = timerSec;
+          el.timerVal.textContent = `${timerSec}s`;
+        }
+
+        const scale = Math.max(0, Math.min(1, hud.timeLeft / hud.duration));
+        const qScale = Math.round(scale * 200) / 200;
+        if (prev.timerScale !== qScale) {
+          prev.timerScale = qScale;
+          el.timerBar.style.transform = `scaleX(${qScale})`;
+        }
+
+        if (prev.rightLabel !== hud.rightLabel) {
+          prev.rightLabel = hud.rightLabel;
+          el.rightLabel.textContent = hud.rightLabel;
+        }
+
+        if (hud.mode === 'ninja') {
+          const rightKey = `n:${hud.strikes}:${hud.maxStrikes}`;
+          if (prev.rightKey !== rightKey) {
+            prev.rightKey = rightKey;
+            let html = '';
+            for (let i = 0; i < hud.maxStrikes; i++) {
+              const lost = i < hud.strikes;
+              html += `<span class="${lost ? 'text-slate-600' : 'text-red-500'}">♥</span>`;
+            }
+            el.rightVal.innerHTML = html;
+          }
+        } else {
+          const rightKey = `l:${hud.rightText}`;
+          if (prev.rightKey !== rightKey) {
+            prev.rightKey = rightKey;
+            el.rightVal.textContent = hud.rightText;
+            el.rightVal.className = 'font-display font-bold text-xl sm:text-2xl leading-none text-cyan-400';
+          }
+          if (prev.fact !== hud.fact) {
+            prev.fact = hud.fact;
+            el.factPill.textContent = hud.fact;
+          }
+        }
+      }
+
+      loop(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrame) / 1000));
+        this.lastFrame = now;
+
+        // Interpolate hand landmarks smoothly at display refresh rate (60fps+)
+        this.tracker.updateSmoothing(dt);
+
+        if (this.activeGame) {
+          this.activeGame.update(dt, this.logicalW, this.logicalH, this.tracker);
+          if (this.activeGame) {
+            this.updateHUD(this.activeGame.getHUDState());
+            this.activeGame.draw(this.ctx, this.logicalW, this.logicalH, this.tracker);
+          }
+        }
+
+        // Schedule MediaPipe CV after canvas draw so VSync presentation never stalls
+        this.tracker.scheduleTick();
+
+        requestAnimationFrame(this._loopBound);
+      }
+    }
+
+    // Boot application safely on window load
+    window.addEventListener('load', () => {
+      new ArcadeApp();
+    });
+  </script>
+</body>
+</html>
