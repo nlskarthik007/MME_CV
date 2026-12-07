@@ -2,28 +2,34 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Metallurgy CV Arcade | Pure Webcam AR Edition</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Metallurgy CV Arcade | Dept. of MME · NIT Andhra Pradesh</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- Fonts: Inter & Rajdhani -->
+  <!-- Fonts: Cinzel (Institutional Crest), Outfit (Display), Plus Jakarta Sans (Body) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Pinned MediaPipe Hands (Native getUserMedia loop, no camera_utils) -->
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
 
   <style>
     :root {
-      --bg-slate: #0b0f17;
+      --bg-slate: #070b14;
+      --navy-panel: rgba(11, 18, 32, 0.8);
       --amber: #f97316;
-      --gold: #facc15;
+      --gold: #eab308;
+      --gold-soft: #fde68a;
       --cyan: #06b6d4;
       --pass: #22c55e;
       --reject: #ef4444;
+      --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     * {
@@ -36,16 +42,41 @@
       padding: 0;
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
+      overscroll-behavior: none;
       background-color: var(--bg-slate);
       color: #f8fafc;
-      font-family: 'Inter', sans-serif;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
       user-select: none;
       -webkit-user-select: none;
     }
 
+    button {
+      touch-action: manipulation;
+    }
+
+    .safe-top {
+      padding-top: max(0.625rem, env(safe-area-inset-top));
+    }
+
+    .safe-bottom {
+      padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+    }
+
+    .scroll-smooth-touch {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+
     .font-display {
-      font-family: 'Rajdhani', sans-serif;
+      font-family: 'Outfit', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .font-crest {
+      font-family: 'Cinzel', Georgia, serif;
     }
 
     /* Full-Screen Mirrored AR Webcam Background */
@@ -59,7 +90,7 @@
       will-change: transform;
       backface-visibility: hidden;
       z-index: 0;
-      background-color: #0b0f17;
+      background-color: #070b14;
     }
 
     /* Subtle Industrial Vignette for High Contrast over Any Room */
@@ -70,8 +101,8 @@
       pointer-events: none;
       transform: translateZ(0);
       background:
-        radial-gradient(circle at center, rgba(11, 15, 23, 0.18) 35%, rgba(11, 15, 23, 0.78) 100%),
-        linear-gradient(180deg, rgba(11, 15, 23, 0.55) 0%, rgba(11, 15, 23, 0.1) 20%, rgba(11, 15, 23, 0.1) 80%, rgba(11, 15, 23, 0.65) 100%);
+        radial-gradient(circle at center, rgba(7, 11, 20, 0.16) 35%, rgba(7, 11, 20, 0.82) 100%),
+        linear-gradient(180deg, rgba(7, 11, 20, 0.62) 0%, rgba(7, 11, 20, 0.08) 22%, rgba(7, 11, 20, 0.08) 78%, rgba(7, 11, 20, 0.68) 100%);
     }
 
     /* Transparent HiDPI AR Game Canvas */
@@ -84,52 +115,242 @@
       display: block;
       transform: translateZ(0);
       will-change: transform;
-      pointer-events: none; /* Pure CV only: zero mouse/touch gameplay listeners */
+      pointer-events: none;
     }
 
+    /* Refined Frosted Glass Panels */
     .iron-panel {
-      background-color: rgba(15, 23, 42, 0.78);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(148, 163, 184, 0.22);
+      background-color: var(--navy-panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 20px 50px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(253, 230, 138, 0.12);
     }
 
     /* Avoid per-frame GPU backdrop-filter re-sampling over live 60fps webcam during active HUD */
     header.iron-panel,
     #screen-game-hud .iron-panel {
-      background-color: rgba(15, 23, 42, 0.88);
+      background-color: rgba(9, 14, 26, 0.88);
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
     }
 
+    /* Smooth Screen & Modal Transitions */
+    .screen-overlay {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.42s var(--ease-out-expo), visibility 0.42s linear;
+    }
+    .screen-overlay.is-visible {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .screen-overlay .modal-card {
+      opacity: 0;
+      transform: translateY(18px) scale(0.96);
+      transition: opacity 0.48s var(--ease-out-expo), transform 0.48s var(--ease-out-expo);
+    }
+    .screen-overlay.is-visible .modal-card {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Staggered Hub Entrance Motion */
+    .stagger-item {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.52s var(--ease-out-expo), transform 0.52s var(--ease-out-expo), border-color 0.28s ease, box-shadow 0.28s ease;
+    }
+    #screen-hub.is-visible .stagger-item {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    #screen-hub.is-visible .stagger-1 { transition-delay: 0.05s; }
+    #screen-hub.is-visible .stagger-2 { transition-delay: 0.13s; }
+    #screen-hub.is-visible .stagger-3 { transition-delay: 0.21s; }
+    #screen-hub.is-visible .stagger-4 { transition-delay: 0.29s; }
+
+    .hub-card {
+      transition: transform 0.32s var(--ease-out-expo), border-color 0.32s ease, box-shadow 0.32s ease;
+    }
+    #screen-hub.is-visible .hub-card:hover {
+      transform: translateY(-4px);
+    }
+
+    .hud-overlay {
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-10px);
+      transition: opacity 0.34s var(--ease-out-expo), transform 0.34s var(--ease-out-expo), visibility 0.34s linear;
+    }
+    .hud-overlay.is-visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    /* Opening Motion Splash */
+    #intro-splash {
+      background:
+        radial-gradient(circle at 50% 42%, rgba(234, 179, 8, 0.14) 0%, rgba(6, 182, 212, 0.08) 32%, rgba(7, 11, 20, 0.98) 72%),
+        #070b14;
+      transition: opacity 0.65s var(--ease-out-expo), transform 0.65s var(--ease-out-expo), visibility 0.65s linear;
+    }
+    #intro-splash.is-dismissed {
+      opacity: 0;
+      transform: scale(1.03);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    @keyframes emblemReveal {
+      0% { opacity: 0; transform: scale(0.84) translateY(14px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes textRise {
+      0% { opacity: 0; transform: translateY(16px); letter-spacing: 0.22em; }
+      100% { opacity: 1; transform: translateY(0); letter-spacing: 0.14em; }
+    }
+    @keyframes fadeUpSoft {
+      0% { opacity: 0; transform: translateY(12px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes ringOrbit {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes lineExpand {
+      0% { opacity: 0; transform: scaleX(0); }
+      100% { opacity: 1; transform: scaleX(1); }
+    }
+
+    .intro-emblem {
+      animation: emblemReveal 0.85s var(--ease-out-expo) 0.08s both;
+    }
+    .intro-orbit {
+      animation: ringOrbit 18s linear infinite;
+    }
+    .intro-nit {
+      animation: textRise 0.85s var(--ease-out-expo) 0.24s both;
+    }
+    .intro-dept {
+      animation: fadeUpSoft 0.8s var(--ease-out-expo) 0.42s both;
+    }
+    .intro-line {
+      animation: lineExpand 0.75s var(--ease-out-expo) 0.52s both;
+    }
+    .intro-sub {
+      animation: fadeUpSoft 0.75s var(--ease-out-expo) 0.62s both;
+    }
+
+    /* Animated Shimmer Buttons */
+    .btn-amber,
+    .btn-cyan {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.22s var(--ease-out-expo), box-shadow 0.22s ease;
+    }
+    .btn-amber::after,
+    .btn-cyan::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.24) 50%, transparent 75%);
+      transform: translateX(-120%);
+      transition: transform 0.65s var(--ease-out-expo);
+      pointer-events: none;
+    }
+    .btn-amber:hover::after,
+    .btn-cyan:hover::after {
+      transform: translateX(120%);
+    }
+
     .btn-amber {
       background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
-      box-shadow: 0 4px 20px rgba(249, 115, 22, 0.35);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 6px 24px rgba(249, 115, 22, 0.34);
     }
     .btn-amber:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 6px 26px rgba(249, 115, 22, 0.5);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(249, 115, 22, 0.48);
     }
     .btn-amber:active {
-      transform: translateY(1px);
+      transform: translateY(0);
     }
 
     .btn-cyan {
-      background: linear-gradient(135deg, #06b6d4 0%, #0284c7 100%);
-      box-shadow: 0 4px 20px rgba(6, 182, 212, 0.35);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      background: linear-gradient(135deg, #22d3ee 0%, #0284c7 100%);
+      box-shadow: 0 6px 24px rgba(6, 182, 212, 0.32);
     }
     .btn-cyan:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 6px 26px rgba(6, 182, 212, 0.5);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(6, 182, 212, 0.48);
     }
     .btn-cyan:active {
-      transform: translateY(1px);
+      transform: translateY(0);
+    }
+
+    .gold-gradient-text {
+      background: linear-gradient(135deg, #fef08a 0%, #f59e0b 52%, #fde68a 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
     }
   </style>
 </head>
 <body class="relative w-screen h-screen overflow-hidden">
+
+  <!-- ==================== 0. OPENING MOTION SPLASH ==================== -->
+  <div id="intro-splash" class="fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center cursor-pointer select-none">
+    <div class="relative flex items-center justify-center mb-6 intro-emblem">
+      <!-- Slow Orbital Gold Ring -->
+      <svg class="w-28 h-28 sm:w-32 sm:h-32 intro-orbit text-amber-400/35" viewBox="0 0 120 120" fill="none">
+        <circle cx="60" cy="60" r="56" stroke="currentColor" stroke-width="1" stroke-dasharray="6 6" />
+        <circle cx="60" cy="4" r="2.5" fill="#fde68a" />
+        <circle cx="60" cy="116" r="2.5" fill="#22d3ee" />
+      </svg>
+      <!-- Trefoil MME Gold Crest -->
+      <div class="absolute inset-0 flex items-center justify-center">
+        <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-slate-900/90 border border-amber-400/50 shadow-[0_0_40px_rgba(234,179,8,0.22)] flex items-center justify-center">
+          <svg class="w-11 h-11 sm:w-12 sm:h-12" viewBox="0 0 48 48" fill="none">
+            <defs>
+              <linearGradient id="crestGold" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#fef08a" />
+                <stop offset="50%" stop-color="#f59e0b" />
+                <stop offset="100%" stop-color="#fde68a" />
+              </linearGradient>
+            </defs>
+            <circle cx="24" cy="14" r="7.5" stroke="url(#crestGold)" stroke-width="1.8" />
+            <circle cx="15.5" cy="30" r="7.5" stroke="url(#crestGold)" stroke-width="1.8" />
+            <circle cx="32.5" cy="30" r="7.5" stroke="url(#crestGold)" stroke-width="1.8" />
+            <circle cx="24" cy="24" r="3" fill="url(#crestGold)" />
+            <path d="M24 9v10M12 27.5l8.5 5M36 27.5l-8.5 5" stroke="url(#crestGold)" stroke-width="1.3" stroke-linecap="round" opacity="0.85" />
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="font-crest text-sm sm:text-base font-bold uppercase tracking-[0.2em] gold-gradient-text intro-nit mb-2">
+      NIT Andhra Pradesh
+    </div>
+    <h2 class="font-crest text-lg sm:text-2xl font-semibold text-slate-100 tracking-wider max-w-xl leading-snug intro-dept">
+      Department of Metallurgical and Materials Engineering
+    </h2>
+    <div class="w-40 h-px bg-gradient-to-r from-transparent via-amber-400/75 to-transparent my-4 intro-line"></div>
+    <p class="font-display text-xs sm:text-sm uppercase tracking-[0.26em] text-cyan-300/90 intro-sub">
+      Metallurgy CV Arcade · Interactive AR Studio
+    </p>
+  </div>
 
   <!-- ==================== FULL-SCREEN AR WEBCAM LAYER ==================== -->
   <video id="ar-video" playsinline muted autoplay></video>
@@ -137,39 +358,47 @@
   <canvas id="game-canvas"></canvas>
 
   <!-- ==================== TOP NAVIGATION BAR ==================== -->
-  <header class="fixed top-0 left-0 right-0 z-30 iron-panel flex items-center justify-between px-3 sm:px-5 py-2.5 border-b border-slate-700/60">
+  <header class="fixed top-0 left-0 right-0 z-30 iron-panel safe-top flex items-center justify-between gap-2 px-3 sm:px-6 pb-2.5 border-b border-slate-700/60">
     <!-- Left: Brand & Back Button -->
-    <div class="flex items-center gap-2.5">
-      <button id="btn-nav-hub" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-slate-100 transition cursor-pointer">
+    <div class="flex items-center gap-2 min-w-0">
+      <button id="btn-nav-hub" class="hidden items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/80 text-xs font-semibold text-slate-100 transition cursor-pointer shrink-0">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
         </svg>
-        <span class="hidden sm:inline">Hub</span>
+        <span class="hidden sm:inline">Studio Hub</span>
       </button>
 
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-orange-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-orange-500/20">
-          <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 border border-amber-400/50 flex items-center justify-center shadow-lg shadow-amber-500/10 shrink-0">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-300" viewBox="0 0 48 48" fill="none">
+            <circle cx="24" cy="14" r="7" stroke="currentColor" stroke-width="2.4" />
+            <circle cx="15.5" cy="30" r="7" stroke="currentColor" stroke-width="2.4" />
+            <circle cx="32.5" cy="30" r="7" stroke="currentColor" stroke-width="2.4" />
+            <circle cx="24" cy="24" r="2.8" fill="#22d3ee" />
           </svg>
         </div>
-        <div>
-          <div class="font-display font-bold text-base sm:text-xl leading-none tracking-wide text-white">
-            METALLURGY <span class="text-orange-400">CV</span> ARCADE
+        <div class="min-w-0">
+          <div class="font-display font-bold text-[13px] sm:text-lg leading-tight tracking-wide text-white truncate">
+            METALLURGY <span class="gold-gradient-text">CV</span> ARCADE
           </div>
-          <div class="text-[10px] text-cyan-300/90 uppercase tracking-widest hidden sm:block">Pure Webcam AR Hand Tracking</div>
+          <div class="text-[9px] sm:text-[11px] text-amber-200/80 tracking-wide truncate sm:hidden">
+            Dept. of MME · NIT Andhra Pradesh
+          </div>
+          <div class="text-[11px] text-amber-200/80 tracking-wide truncate hidden sm:block">
+            Dept. of Metallurgical &amp; Materials Engineering · NIT Andhra Pradesh
+          </div>
         </div>
       </div>
     </div>
 
     <!-- Right: Live Hand-Tracking Status Pill & Mute -->
-    <div class="flex items-center gap-2">
-      <div id="cv-status-pill" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold border bg-slate-900/90 border-slate-700 text-slate-200">
-        <span id="cv-status-dot" class="w-2.5 h-2.5 rounded-full bg-yellow-400 animate-pulse"></span>
-        <span id="cv-status-text">Camera Off</span>
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div id="cv-status-pill" class="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-sm font-medium border bg-slate-900/90 border-slate-700 text-slate-200 transition-colors duration-300 max-w-[138px] sm:max-w-none">
+        <span id="cv-status-dot" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+        <span id="cv-status-text" class="truncate">Camera Standby</span>
       </div>
 
-      <button id="btn-mute" title="Toggle Sound" class="p-2 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-200 hover:border-orange-400 transition cursor-pointer">
+      <button id="btn-mute" title="Toggle Audio" class="p-1.5 sm:p-2 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-200 hover:border-amber-400/70 transition cursor-pointer shrink-0">
         <svg id="icon-sound-on" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
         </svg>
@@ -181,97 +410,103 @@
   </header>
 
   <!-- ==================== NON-BLOCKING TOAST ==================== -->
-  <div id="toast-wrap" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
-    <div id="toast-text" class="iron-panel px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-cyan-300 border border-cyan-500/40 shadow-2xl whitespace-nowrap">
+  <div id="toast-wrap" class="fixed top-16 left-1/2 -translate-x-1/2 -translate-y-2 z-50 pointer-events-none opacity-0 transition-all duration-300">
+    <div id="toast-text" class="iron-panel px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-cyan-200 border border-cyan-500/40 shadow-2xl whitespace-nowrap">
       Ready
     </div>
   </div>
 
   <!-- ==================== 1. CAMERA PERMISSION / LAUNCH GATE ==================== -->
-  <section id="screen-camera-gate" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
-    <div class="iron-panel max-w-md w-full rounded-2xl p-6 text-center shadow-2xl border border-slate-700">
-      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-orange-500/20 to-cyan-500/20 border border-cyan-400/40 flex items-center justify-center">
-        <svg class="w-8 h-8 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+  <section id="screen-camera-gate" class="screen-overlay fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md">
+    <div class="modal-card iron-panel max-w-md w-full max-h-[92dvh] overflow-y-auto scroll-smooth-touch rounded-3xl p-5 sm:p-7 text-center border border-slate-700/80">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-400/30 text-[10px] sm:text-[11px] font-crest font-semibold tracking-wider text-amber-200 uppercase mb-4">
+        NIT Andhra Pradesh · Dept. of MME
+      </div>
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-amber-500/20 to-cyan-500/20 border border-cyan-400/40 flex items-center justify-center shadow-inner">
+        <svg class="w-8 h-8 text-cyan-300" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
         </svg>
       </div>
-      <h1 class="font-display text-3xl font-bold text-white mb-2">ENABLE AR WEBCAM</h1>
+      <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white mb-2">Activate AR Hand Tracking</h1>
       <p id="camera-gate-msg" class="text-slate-300 text-xs sm:text-sm leading-relaxed mb-5">
-        This arcade is powered 100% by live Computer Vision hand tracking. Allow camera access to slice flying steel defects and build 3D crystal lattices in mid-air.
+        Experience an interactive materials science studio powered by real-time computer vision. Enable camera access to inspect and slice defective steel slabs or assemble 3D crystal unit cells in mid-air.
       </p>
       <div id="camera-error-box" class="hidden mb-4 p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-red-200 text-xs text-left leading-relaxed"></div>
-      <button id="btn-enable-camera" class="btn-cyan w-full py-3.5 rounded-xl font-display font-bold text-lg tracking-wider text-slate-950 uppercase cursor-pointer">
-        Enable Camera &amp; Enter Arcade
+      <button id="btn-enable-camera" class="btn-cyan w-full py-3.5 rounded-xl font-display font-semibold text-base sm:text-lg tracking-wide text-slate-950 uppercase cursor-pointer">
+        Enable Camera &amp; Enter Studio
       </button>
-      <p class="text-[11px] text-slate-400 mt-3">
-        100% on-device AI processing. Video never leaves your browser. Requires HTTPS (automatic on Vercel).
+      <p class="text-[11px] text-slate-400 mt-3.5 leading-relaxed">
+        100% on-device vision processing. Your video feed never leaves your browser and runs over a secure HTTPS connection.
       </p>
     </div>
   </section>
 
   <!-- ==================== 2. HUB SCREEN (OVER LIVE AR FEED) ==================== -->
-  <section id="screen-hub" class="fixed inset-0 z-20 hidden overflow-y-auto pt-20 pb-8 px-4 flex-col items-center">
+  <section id="screen-hub" class="screen-overlay fixed inset-0 z-20 flex overflow-y-auto scroll-smooth-touch pt-20 pb-8 safe-bottom px-3.5 sm:px-4 flex-col items-center">
     <div class="max-w-5xl w-full mx-auto flex flex-col items-center">
-      <!-- Hero -->
-      <div class="text-center mb-6 max-w-2xl">
-        <h1 class="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white drop-shadow-lg mb-1.5">
-          AR <span class="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-yellow-300 to-cyan-400">METALLURGY</span> ARCADE
+      <!-- Institutional Hero -->
+      <div class="text-center mb-5 sm:mb-6 max-w-3xl stagger-item stagger-1">
+        <div class="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1 rounded-full bg-slate-900/80 border border-amber-400/35 text-[9.5px] sm:text-xs font-crest font-semibold tracking-wider sm:tracking-widest text-amber-200 uppercase mb-2.5 sm:mb-3 shadow-lg">
+          Department of Metallurgical and Materials Engineering · NIT Andhra Pradesh
+        </div>
+        <h1 class="font-display text-2xl sm:text-5xl font-bold tracking-tight text-white drop-shadow-lg mb-1.5 sm:mb-2">
+          AR <span class="gold-gradient-text">Metallurgy</span> Studio
         </h1>
-        <p class="text-slate-200 text-xs sm:text-sm drop-shadow">
-          Raise one or both hands in front of your camera—dual-hand tracking is live!
+        <p class="text-slate-200/95 text-xs sm:text-sm max-w-xl mx-auto leading-relaxed drop-shadow">
+          Hold one or both hands in view of your camera — dual-hand spatial tracking is live and calibrated for 60 fps motion.
         </p>
       </div>
 
       <!-- 2-Card Launcher Grid -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 w-full mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-6 w-full mb-5 sm:mb-6">
         <!-- Card 1: Rolling Mill Ninja -->
-        <div class="iron-panel rounded-2xl p-5 flex flex-col justify-between hover:border-orange-500/70 transition shadow-2xl">
+        <div class="stagger-item stagger-2 hub-card iron-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between hover:border-orange-400/60">
           <div>
-            <div class="flex items-center justify-between mb-2.5">
-              <span class="px-2.5 py-0.5 rounded-md bg-orange-500/20 text-orange-300 text-[11px] font-bold uppercase tracking-wider">60s AR Slicing</span>
-              <span class="text-xs font-semibold text-yellow-400">Best: <span id="hub-best-ninja">0</span></span>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-3 py-1 rounded-full bg-orange-500/15 border border-orange-400/30 text-orange-300 text-[11px] font-semibold uppercase tracking-wider">60s Quality Control</span>
+              <span class="text-xs font-semibold text-amber-300 font-display">Best: <span id="hub-best-ninja">0</span></span>
             </div>
-            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-1.5">Rolling Mill Ninja</h2>
-            <p class="text-slate-200 text-xs sm:text-sm leading-relaxed mb-4">
-              Steel slabs launch upward in parabolic arcs! Swipe fast in mid-air with 1 or 2 hands to slice <strong class="text-orange-400">Edge Cracks, Scale Pits &amp; Blowholes</strong> while sparing gleaming <strong class="text-cyan-300">PRIME OK</strong> slabs.
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-2">Rolling Mill Ninja</h2>
+            <p class="text-slate-300 text-xs sm:text-sm leading-relaxed mb-5">
+              Hot-rolled steel slabs arc across the inspection line. Swipe briskly in mid-air with one or both hands to reject <strong class="text-orange-300 font-semibold">Edge Cracks, Scale Pits &amp; Blowholes</strong> while sparing gleaming <strong class="text-cyan-300 font-semibold">PRIME OK</strong> slabs.
             </p>
           </div>
-          <button id="btn-launch-ninja" class="btn-amber w-full py-3 rounded-xl font-display font-bold text-lg tracking-wider text-white uppercase cursor-pointer">
-            Play Rolling Mill Ninja
+          <button id="btn-launch-ninja" class="btn-amber w-full py-3.5 rounded-xl font-display font-semibold text-base sm:text-lg tracking-wide text-white uppercase cursor-pointer">
+            Launch Rolling Mill Ninja
           </button>
         </div>
 
         <!-- Card 2: Lattice Architect -->
-        <div class="iron-panel rounded-2xl p-5 flex flex-col justify-between hover:border-cyan-500/70 transition shadow-2xl">
+        <div class="stagger-item stagger-3 hub-card iron-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between hover:border-cyan-400/60">
           <div>
-            <div class="flex items-center justify-between mb-2.5">
-              <span class="px-2.5 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 text-[11px] font-bold uppercase tracking-wider">75s 3D AR Sprint</span>
-              <span class="text-xs font-semibold text-yellow-400">Best: <span id="hub-best-lattice">0</span></span>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-[11px] font-semibold uppercase tracking-wider">75s Crystallography</span>
+              <span class="text-xs font-semibold text-amber-300 font-display">Best: <span id="hub-best-lattice">0</span></span>
             </div>
-            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-1.5">Lattice Architect</h2>
-            <p class="text-slate-200 text-xs sm:text-sm leading-relaxed mb-4">
-              Pinch thumb &amp; index finger over floating <strong class="text-cyan-300">Fe, Ti &amp; C</strong> atoms on the side trays and snap them into 3D BCC, FCC, HCP, and Cementite unit cells. Use your second open hand to tilt the crystal!
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-2">Lattice Architect</h2>
+            <p class="text-slate-300 text-xs sm:text-sm leading-relaxed mb-5">
+              Pinch your thumb and index finger to pick <strong class="text-cyan-300 font-semibold">Fe, Ti &amp; C</strong> atoms from the side trays and snap them into 3D BCC, FCC, HCP, and Cementite unit cells. Tilt the lattice freely using your open second hand.
             </p>
           </div>
-          <button id="btn-launch-lattice" class="btn-cyan w-full py-3 rounded-xl font-display font-bold text-lg tracking-wider text-slate-950 uppercase cursor-pointer">
-            Play Lattice Architect
+          <button id="btn-launch-lattice" class="btn-cyan w-full py-3.5 rounded-xl font-display font-semibold text-base sm:text-lg tracking-wide text-slate-950 uppercase cursor-pointer">
+            Launch Lattice Architect
           </button>
         </div>
       </div>
 
       <!-- Compact Top-5 Leaderboard Panel -->
-      <div class="iron-panel rounded-2xl p-4 sm:p-5 w-full max-w-2xl shadow-2xl">
+      <div class="stagger-item stagger-4 iron-panel rounded-3xl p-4 sm:p-5 w-full max-w-2xl">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div class="flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
-            <button id="tab-lb-ninja" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-orange-500/20 text-orange-300 border border-orange-500/40">
+          <div class="flex items-center gap-1.5 bg-slate-950/75 p-1 rounded-xl border border-slate-800/90">
+            <button id="tab-lb-ninja" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-orange-500/20 text-orange-300 border border-orange-500/40">
               Rolling Mill Ninja
             </button>
-            <button id="tab-lb-lattice" class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-slate-400 hover:text-slate-200">
+            <button id="tab-lb-lattice" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-400 hover:text-slate-200">
               Lattice Architect
             </button>
           </div>
-          <button id="btn-clear-lb" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-red-400 hover:bg-red-500/10 border border-slate-700 transition cursor-pointer">
-            Clear
+          <button id="btn-clear-lb" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-red-400 hover:bg-red-500/10 border border-slate-700/80 transition cursor-pointer">
+            Clear Scores
           </button>
         </div>
         <div id="hub-lb-list" class="space-y-1.5 text-xs sm:text-sm"></div>
@@ -280,85 +515,85 @@
   </section>
 
   <!-- ==================== 3. GAMEPLAY HUD OVERLAY ==================== -->
-  <section id="screen-game-hud" class="fixed top-16 left-2.5 right-2.5 z-20 hidden pointer-events-none flex-col gap-2">
-    <div class="flex items-start justify-between gap-2">
+  <section id="screen-game-hud" class="hud-overlay fixed top-[62px] sm:top-16 left-2 right-2 sm:left-3 sm:right-3 z-20 flex pointer-events-none flex-col gap-2">
+    <div class="flex items-start justify-between gap-1.5 sm:gap-2">
       <!-- Left HUD: Score & Combo/Structure -->
-      <div class="iron-panel px-3 py-2 rounded-xl flex items-center gap-3">
+      <div class="iron-panel px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl flex items-center gap-2 sm:gap-3">
         <div>
-          <div class="text-[10px] uppercase tracking-wider text-slate-400">Score</div>
-          <div id="hud-score" class="font-display font-bold text-2xl sm:text-3xl leading-none text-white">0</div>
+          <div class="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-medium">Score</div>
+          <div id="hud-score" class="font-display font-bold text-xl sm:text-3xl leading-none text-white">0</div>
         </div>
-        <div class="border-l border-slate-700/80 pl-3">
-          <div id="hud-sub-label" class="text-[10px] uppercase tracking-wider text-slate-400">Combo</div>
-          <div id="hud-sub-val" class="font-display font-bold text-lg sm:text-2xl leading-none text-orange-400">x1</div>
+        <div class="border-l border-slate-700/80 pl-2 sm:pl-3">
+          <div id="hud-sub-label" class="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-medium">Combo</div>
+          <div id="hud-sub-val" class="font-display font-bold text-base sm:text-2xl leading-none text-orange-400">x1</div>
         </div>
       </div>
 
       <!-- Center HUD: Timer & Progress Bar -->
-      <div class="iron-panel px-3.5 py-2 rounded-xl text-center min-w-[104px] sm:min-w-[144px]">
-        <div id="hud-timer-label" class="text-[10px] uppercase tracking-widest text-cyan-400 font-bold">TIME</div>
-        <div id="hud-timer-val" class="font-display font-bold text-2xl sm:text-3xl leading-none text-white">60s</div>
+      <div class="iron-panel px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl text-center min-w-[86px] sm:min-w-[148px]">
+        <div id="hud-timer-label" class="text-[9px] sm:text-[10px] uppercase tracking-widest text-cyan-300 font-semibold">TIME</div>
+        <div id="hud-timer-val" class="font-display font-bold text-xl sm:text-3xl leading-none text-white">60s</div>
         <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
-          <div id="hud-timer-bar" class="w-full h-full bg-gradient-to-r from-orange-500 to-cyan-400 origin-left will-change-transform" style="transform: scaleX(1)"></div>
+          <div id="hud-timer-bar" class="w-full h-full bg-gradient-to-r from-amber-400 via-orange-500 to-cyan-400 origin-left will-change-transform" style="transform: scaleX(1)"></div>
         </div>
       </div>
 
       <!-- Right HUD: Strikes (Ninja) OR Atom Progress (Lattice) -->
-      <div class="iron-panel px-3 py-2 rounded-xl text-right">
-        <div id="hud-right-label" class="text-[10px] uppercase tracking-wider text-slate-400">Strikes</div>
-        <div id="hud-right-val" class="font-display font-bold text-xl sm:text-2xl leading-none text-red-400 flex items-center justify-end gap-1 mt-0.5"></div>
+      <div class="iron-panel px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl text-right">
+        <div id="hud-right-label" class="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-medium">Strikes</div>
+        <div id="hud-right-val" class="font-display font-bold text-lg sm:text-2xl leading-none text-red-400 flex items-center justify-end gap-0.5 sm:gap-1 mt-0.5"></div>
       </div>
     </div>
 
     <!-- Lattice Fact Pill -->
     <div id="lattice-fact-bar" class="hidden justify-center">
-      <div id="lattice-fact-pill" class="iron-panel px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs text-cyan-200 border border-cyan-500/30 text-center max-w-xl">
-        Pinch an atom from the side tray and snap it into a pulsing socket!
+      <div id="lattice-fact-pill" class="iron-panel px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-[10.5px] sm:text-xs text-cyan-200 border border-cyan-500/30 text-center max-w-xl leading-snug">
+        Pinch an atom from the side tray and snap it into a pulsing lattice site.
       </div>
     </div>
   </section>
 
   <!-- ==================== 4. END-OF-ROUND MODAL ==================== -->
-  <section id="screen-gameover" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
-    <div class="iron-panel max-w-md w-full rounded-2xl p-5 sm:p-6 border border-slate-700 shadow-2xl text-center">
-      <div id="go-highscore-badge" class="hidden inline-block px-3 py-0.5 rounded-full bg-yellow-500/20 text-yellow-300 border border-yellow-500/40 text-xs font-bold uppercase tracking-widest mb-2">
-        ★ New High Score!
+  <section id="screen-gameover" class="screen-overlay fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-3 sm:p-4">
+    <div class="modal-card iron-panel max-w-md w-full max-h-[92dvh] overflow-y-auto scroll-smooth-touch rounded-3xl p-5 sm:p-6 border border-slate-700/80 text-center">
+      <div id="go-highscore-badge" class="hidden inline-block px-3.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40 text-xs font-semibold uppercase tracking-widest mb-2">
+        ★ New High Score
       </div>
-      <h2 id="go-title" class="font-display text-3xl sm:text-4xl font-bold text-white mb-1">SHIFT COMPLETE</h2>
-      <p id="go-reason" class="text-slate-300 text-xs sm:text-sm mb-4">Summary</p>
+      <h2 id="go-title" class="font-display text-3xl sm:text-4xl font-bold text-white mb-1">INSPECTION COMPLETE</h2>
+      <p id="go-reason" class="text-slate-300 text-xs sm:text-sm mb-4">Session Summary</p>
 
       <div class="grid grid-cols-2 gap-3 mb-4">
-        <div class="bg-slate-900/90 rounded-xl p-3 border border-slate-800">
-          <div class="text-[10px] uppercase tracking-wider text-slate-400">Final Score</div>
-          <div id="go-score" class="font-display text-3xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-cyan-400">0</div>
+        <div class="bg-slate-900/90 rounded-2xl p-3 border border-slate-800">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Final Score</div>
+          <div id="go-score" class="font-display text-3xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-cyan-400">0</div>
         </div>
-        <div class="bg-slate-900/90 rounded-xl p-3 border border-slate-800">
-          <div id="go-stat-label" class="text-[10px] uppercase tracking-wider text-slate-400">Accuracy</div>
+        <div class="bg-slate-900/90 rounded-2xl p-3 border border-slate-800">
+          <div id="go-stat-label" class="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Accuracy</div>
           <div id="go-stat-val" class="font-display text-2xl sm:text-3xl font-bold text-green-400 mt-1">100%</div>
         </div>
       </div>
 
       <!-- Save to Leaderboard -->
       <div id="go-save-row" class="flex gap-2 mb-4">
-        <input id="go-name-input" type="text" maxlength="12" placeholder="Your Name / Initials"
-          class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-cyan-400" />
-        <button id="btn-save-score" class="btn-cyan px-4 py-2 rounded-xl font-display font-bold text-sm text-slate-950 uppercase cursor-pointer">
+        <input id="go-name-input" type="text" maxlength="12" placeholder="Enter Your Name"
+          class="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-cyan-400 transition" />
+        <button id="btn-save-score" class="btn-cyan px-4 py-2 rounded-xl font-display font-semibold text-sm text-slate-950 uppercase cursor-pointer">
           Save
         </button>
       </div>
 
       <!-- Top 5 List -->
       <div class="text-left mb-5">
-        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Top 5 Leaderboard</div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Top 5 Leaderboard</div>
         <div id="go-lb-list" class="space-y-1 text-xs"></div>
       </div>
 
       <div class="flex gap-2.5">
-        <button id="btn-play-again" class="btn-amber flex-1 py-2.5 rounded-xl font-display font-bold text-base uppercase text-white cursor-pointer">
+        <button id="btn-play-again" class="btn-amber flex-1 py-2.5 rounded-xl font-display font-semibold text-base uppercase text-white cursor-pointer">
           Play Again
         </button>
-        <button id="btn-back-hub" class="flex-1 py-2.5 rounded-xl font-display font-bold text-base uppercase bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
-          Arcade Hub
+        <button id="btn-back-hub" class="flex-1 py-2.5 rounded-xl font-display font-semibold text-base uppercase bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+          Studio Hub
         </button>
       </div>
     </div>
@@ -584,10 +819,12 @@
         this.handsModel = null;
         this.stream = null;
 
-        // Downsampled CV buffer canvas (keeps MediaPipe input tiny while video stays 720p60)
+        // Downsampled CV buffer canvas (keeps MediaPipe input lightweight on desktop & mobile)
+        this.isMobile = (typeof window !== 'undefined')
+          && (window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 768);
         this.cvCanvas = document.createElement('canvas');
         this.cvCtx = this.cvCanvas.getContext('2d', { alpha: false });
-        this.cvTargetW = 416;
+        this.cvMaxEdge = this.isMobile ? 360 : 416;
 
         // New-video-frame gating (avoids redundant inference on duplicate camera frames)
         this.hasVfc = typeof HTMLVideoElement !== 'undefined'
@@ -666,16 +903,26 @@
         }
 
         this.starting = true;
-        this.onStatusUpdate('loading', 'Starting Camera...');
+        this.onStatusUpdate('loading', 'Initializing Camera…');
 
         try {
+          const isPortrait = window.innerHeight > window.innerWidth;
+          const videoConstraints = this.isMobile
+            ? {
+                facingMode: 'user',
+                width: { ideal: isPortrait ? 720 : 960 },
+                height: { ideal: isPortrait ? 960 : 540 },
+                frameRate: { ideal: 60 }
+              }
+            : {
+                facingMode: 'user',
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+                frameRate: { ideal: 60 }
+              };
+
           this.stream = await navigator.mediaDevices.getUserMedia({
-            video: {
-              facingMode: 'user',
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
-              frameRate: { ideal: 60 }
-            },
+            video: videoConstraints,
             audio: false
           });
 
@@ -711,7 +958,7 @@
           this.lastVideoTime = -1;
           this.lastReportedCount = -1;
           this.scheduleVideoFrameHook();
-          this.onStatusUpdate('active', 'Show Hand to Camera');
+          this.onStatusUpdate('active', 'Show Hand to Begin');
           return true;
         } catch (err) {
           this.starting = false;
@@ -795,8 +1042,14 @@
         this.videoW = vw;
         this.videoH = vh;
 
-        const targetW = Math.min(vw, this.cvTargetW);
-        const targetH = Math.max(1, Math.round((targetW * vh) / vw));
+        let targetW, targetH;
+        if (vw >= vh) {
+          targetW = Math.min(vw, this.cvMaxEdge);
+          targetH = Math.max(1, Math.round((targetW * vh) / vw));
+        } else {
+          targetH = Math.min(vh, this.cvMaxEdge);
+          targetW = Math.max(1, Math.round((targetH * vw) / vh));
+        }
         if (this.cvCanvas.width !== targetW || this.cvCanvas.height !== targetH) {
           this.cvCanvas.width = targetW;
           this.cvCanvas.height = targetH;
@@ -893,10 +1146,17 @@
         if (count !== this.lastReportedCount) {
           this.lastReportedCount = count;
           if (count > 0) {
-            this.onStatusUpdate('locked', `Hands Tracked: ${count}/2`);
+            this.onStatusUpdate('locked', `Tracking Active (${count}/2)`);
           } else {
-            this.onStatusUpdate('active', 'Show Hand to Camera');
+            this.onStatusUpdate('active', 'Show Hand to Begin');
           }
+        }
+      }
+
+      syncVideoSize() {
+        if (this.video && this.video.videoWidth > 0 && this.video.videoHeight > 0) {
+          this.videoW = this.video.videoWidth;
+          this.videoH = this.video.videoHeight;
         }
       }
 
@@ -991,13 +1251,14 @@
       }
 
       spawnWave(w, h) {
-        // Scale wave count from 1-2 early to 3-4 later in the 60s shift
+        // Scale wave count from 1-2 early to 3-4 later (cap at 3 on narrow mobile screens)
         const progress = Math.min(1, this.elapsed / 50);
         const minCount = progress > 0.45 ? 2 : 1;
-        const maxCount = progress > 0.65 ? 4 : (progress > 0.25 ? 3 : 2);
+        const desktopMax = progress > 0.65 ? 4 : (progress > 0.25 ? 3 : 2);
+        const maxCount = w < 640 ? Math.min(3, desktopMax) : desktopMax;
         const count = minCount + Math.floor(Math.random() * (maxCount - minCount + 1));
 
-        // Calibrate gravity & launch velocity to viewport height so slabs arc cleanly into upper 65%-85%
+        // Calibrate gravity & launch velocity to viewport height so slabs arc cleanly below top HUD
         const gravity = h * 1.15;
 
         for (let i = 0; i < count; i++) {
@@ -1005,14 +1266,15 @@
           const defects = ['EDGE CRACK', 'SCALE PITS', 'BLOWHOLES'];
           const defectType = isDefective ? defects[Math.floor(Math.random() * defects.length)] : null;
 
-          const slabW = Math.max(94, Math.min(144, w * 0.16));
+          const slabW = Math.max(82, Math.min(144, w * (w < 640 ? 0.22 : 0.16)));
           const slabH = slabW * 0.62;
 
           const startX = w * 0.14 + Math.random() * (w * 0.72);
           const startY = h + slabH * 0.6 + i * 28;
 
-          // Target apex height between 15% and 38% from top of screen
-          const targetApexY = h * (0.15 + Math.random() * 0.23);
+          // Target apex safely below mobile/desktop header + HUD
+          const minApex = Math.min(h * 0.35, 155);
+          const targetApexY = Math.max(minApex, h * (0.20 + Math.random() * 0.20));
           const riseDist = startY - targetApexY;
           const vy = -Math.sqrt(2 * gravity * riseDist);
 
@@ -1136,7 +1398,7 @@
           octx.roundRect(-hw + 6, hh - 20, s.w - 12, 16, 4);
           octx.fill();
           octx.fillStyle = '#facc15';
-          octx.font = '800 10px Inter, sans-serif';
+          octx.font = '700 10px "Plus Jakarta Sans", sans-serif';
           octx.textAlign = 'center';
           octx.fillText(s.defectType, 0, hh - 8.5);
         } else {
@@ -1145,7 +1407,7 @@
           octx.roundRect(-hw + 10, -10, s.w - 20, 20, 5);
           octx.fill();
           octx.fillStyle = '#38bdf8';
-          octx.font = '800 11px Inter, sans-serif';
+          octx.font = '700 11px "Plus Jakarta Sans", sans-serif';
           octx.textAlign = 'center';
           octx.fillText('PRIME OK', 0, 4);
         }
@@ -1203,8 +1465,9 @@
               this.score += pts;
               this.combo = Math.min(this.combo + 1, 5);
               this.app.sfx.playSlice(this.combo);
-              this.spawnSparks(s.x, s.y, '#f97316', 24);
-              this.spawnSparks(s.x, s.y, '#facc15', 14);
+              const isMob = this.app.tracker.isMobile;
+              this.spawnSparks(s.x, s.y, '#f97316', isMob ? 14 : 24);
+              this.spawnSparks(s.x, s.y, '#facc15', isMob ? 8 : 14);
               this.addFloatText(s.x, s.y - 20, `${s.defectType} +${pts}`, '#22c55e');
 
               // Split cleanly into TWO rotating halves flying apart with gravity
@@ -1228,7 +1491,7 @@
               this.combo = 1;
               this.flashRed = 0.5;
               this.app.sfx.playError();
-              this.spawnSparks(s.x, s.y, '#ef4444', 20);
+              this.spawnSparks(s.x, s.y, '#ef4444', this.app.tracker.isMobile ? 12 : 20);
               this.addFloatText(s.x, s.y - 20, '-150 YIELD LOSS!', '#ef4444');
             }
             this.slabs.splice(i, 1);
@@ -1249,6 +1512,7 @@
 
         const now = performance.now();
         const hands = tracker.getActiveHands(w, h);
+        const minSwipeSpeed = Math.max(165, Math.min(260, w * 0.38));
         let seen0 = false;
         let seen1 = false;
 
@@ -1265,8 +1529,8 @@
           if (prev) {
             const dist = Math.hypot(curr.x - prev.x, curr.y - prev.y);
             const speed = dist / Math.max(dt, 0.008);
-            // Fast mid-air swipe threshold (refresh-rate independent)
-            if (speed > 260 && dist > 2.5) {
+            // Fast mid-air swipe threshold (refresh-rate & screen-width adaptive)
+            if (speed > minSwipeSpeed && dist > 2.5) {
               trail.push({ x: curr.x, y: curr.y, t: now });
               if (trail.length > 18) trail.shift();
               this.checkSlice(prev.x, prev.y, curr.x, curr.y);
@@ -1358,9 +1622,9 @@
         // End checks
         const acc = this.totalActions > 0 ? Math.round((this.correctActions / this.totalActions) * 100) : 100;
         if (this.strikes >= this.maxStrikes) {
-          this.app.endGame('ninja', this.score, '3 Customer Rejections! Defective slabs escaped unsliced.', 'Accuracy', `${acc}%`);
+          this.app.endGame('ninja', this.score, 'Three defective slabs slipped past inspection.', 'Accuracy', `${acc}%`);
         } else if (this.timeLeft <= 0) {
-          this.app.endGame('ninja', this.score, '60-Second AR Rolling Mill Shift Complete!', 'Accuracy', `${acc}%`);
+          this.app.endGame('ninja', this.score, '60-Second Rolling Mill Quality Shift Complete!', 'Accuracy', `${acc}%`);
         }
       }
 
@@ -1468,7 +1732,7 @@
 
         // 6. Floating Score Callouts
         if (this.floatTexts.length > 0) {
-          ctx.font = '700 22px Rajdhani, sans-serif';
+          ctx.font = '700 22px Outfit, sans-serif';
           ctx.textAlign = 'center';
           ctx.lineWidth = 4;
           ctx.strokeStyle = 'rgba(11, 15, 23, 0.85)';
@@ -1673,7 +1937,7 @@
             octx.fill();
 
             octx.fillStyle = '#0b0f17';
-            octx.font = `800 ${Math.round(r * 0.72)}px Inter, sans-serif`;
+            octx.font = `700 ${Math.round(r * 0.72)}px Outfit, sans-serif`;
             octx.textAlign = 'center';
             octx.textBaseline = 'middle';
             octx.fillText(st.label, half, half + 2);
@@ -1682,11 +1946,31 @@
         }
       }
 
+      getCrystalLayout(w, h) {
+        const isCompactPortrait = w < h && w < 700;
+        if (isCompactPortrait) {
+          return {
+            isCompactPortrait: true,
+            centerY: h * 0.46,
+            scale: Math.min(w * 0.22, h * 0.155),
+            haloR: Math.min(w * 0.36, h * 0.24),
+            nodeScale: Math.max(0.82, Math.min(1, w / 430))
+          };
+        }
+        return {
+          isCompactPortrait: false,
+          centerY: h * 0.52,
+          scale: Math.min(w, h) * 0.21,
+          haloR: Math.min(w, h) * 0.33,
+          nodeScale: 1
+        };
+      }
+
       ensureHaloSprite(w, h) {
         if (this.haloSprite && this.haloW === w && this.haloH === h) return;
         this.haloW = w;
         this.haloH = h;
-        const haloR = Math.min(w, h) * 0.33;
+        const haloR = this.getCrystalLayout(w, h).haloR;
         this.haloR = haloR;
         const size = Math.ceil(haloR * 2) + 4;
         const half = size * 0.5;
@@ -1743,20 +2027,37 @@
         };
       }
 
-      // Floating side trays on left (Fe/Ti) and right (C) edges
+      // Floating side trays on desktop/landscape, bottom ergonomic dock on mobile portrait
       getSideTrays(w, h) {
+        const { isCompactPortrait } = this.getCrystalLayout(w, h);
+        if (isCompactPortrait) {
+          const trayY = h - 76;
+          this._trays[0].cx = w * 0.22;
+          this._trays[0].cy = trayY;
+          this._trays[0].r = 22;
+          this._trays[1].cx = w * 0.50;
+          this._trays[1].cy = trayY;
+          this._trays[1].r = 22;
+          this._trays[2].cx = w * 0.78;
+          this._trays[2].cy = trayY;
+          this._trays[2].r = 22;
+          return this._trays;
+        }
         const padX = Math.max(46, Math.min(76, w * 0.08));
         const midY = h * 0.54;
         this._trays[0].cx = padX;
         this._trays[0].cy = midY - 46;
+        this._trays[0].r = 26;
         this._trays[1].cx = padX;
         this._trays[1].cy = midY + 46;
+        this._trays[1].r = 26;
         this._trays[2].cx = w - padX;
         this._trays[2].cy = midY;
+        this._trays[2].r = 26;
         return this._trays;
       }
 
-      projectInto(x, y, z, w, h, cosY, sinY, cosX, sinX, scale, out) {
+      projectInto(x, y, z, w, centerY, cosY, sinY, cosX, sinX, scale, out) {
         const x1 = x * cosY - z * sinY;
         const z1 = x * sinY + z * cosY;
         const y2 = y * cosX - z1 * sinX;
@@ -1764,25 +2065,27 @@
         const fov = 4.4;
         const persp = fov / (fov + z2 + 1.6);
         out.sx = w * 0.5 + x1 * scale * persp;
-        out.sy = h * 0.52 + y2 * scale * persp;
+        out.sy = centerY + y2 * scale * persp;
         out.z = z2;
         out.persp = persp;
       }
 
       project(x, y, z, w, h) {
         const out = { sx: 0, sy: 0, z: 0, persp: 1 };
+        const layout = this.getCrystalLayout(w, h);
         this.projectInto(
-          x, y, z, w, h,
+          x, y, z, w, layout.centerY,
           Math.cos(this.yaw), Math.sin(this.yaw),
           Math.cos(this.pitch), Math.sin(this.pitch),
-          Math.min(w, h) * 0.21,
+          layout.scale,
           out
         );
         return out;
       }
 
       spawnBurst(x, y, color) {
-        for (let i = 0; i < 20; i++) {
+        const count = this.app.tracker.isMobile ? 12 : 20;
+        for (let i = 0; i < count; i++) {
           const ang = Math.random() * Math.PI * 2;
           const spd = 70 + Math.random() * 190;
           this.particles.push({
@@ -1923,7 +2226,7 @@
         }
 
         if (this.timeLeft <= 0) {
-          this.app.endGame('lattice', this.score, '75-Second 3D AR Crystal Sprint Finished!', 'Cells Built', `${this.structuresBuilt}`);
+          this.app.endGame('lattice', this.score, '75-Second Crystallography Sprint Complete!', 'Cells Built', `${this.structuresBuilt}`);
         }
       }
 
@@ -1936,14 +2239,18 @@
         ctx.clearRect(0, 0, w, h);
 
         // 1. Cached Translucent Circular AR Halo behind 3D Crystal
+        const layout = this.getCrystalLayout(w, h);
+        const centerY = layout.centerY;
+        const scale = layout.scale;
+        const nodeScale = layout.nodeScale;
+
         this.ensureHaloSprite(w, h);
         const hs = this.haloSprite.width;
-        ctx.drawImage(this.haloSprite, w * 0.5 - hs * 0.5, h * 0.52 - hs * 0.5);
+        ctx.drawImage(this.haloSprite, w * 0.5 - hs * 0.5, centerY - hs * 0.5);
 
         // Precompute trig once per frame for all 3D projections
         const cosY = Math.cos(this.yaw), sinY = Math.sin(this.yaw);
         const cosX = Math.cos(this.pitch), sinX = Math.sin(this.pitch);
-        const scale = Math.min(w, h) * 0.21;
 
         // 2. 3D Wireframe Lattice Edges (single batched path)
         ctx.strokeStyle = 'rgba(34, 211, 238, 0.6)';
@@ -1953,8 +2260,8 @@
         for (let i = 0; i < edges.length; i++) {
           const p1 = edges[i][0];
           const p2 = edges[i][1];
-          this.projectInto(p1[0], p1[1], p1[2], w, h, cosY, sinY, cosX, sinX, scale, this._projTmp);
-          this.projectInto(p2[0], p2[1], p2[2], w, h, cosY, sinY, cosX, sinX, scale, this._projTmpB);
+          this.projectInto(p1[0], p1[1], p1[2], w, centerY, cosY, sinY, cosX, sinX, scale, this._projTmp);
+          this.projectInto(p2[0], p2[1], p2[2], w, centerY, cosY, sinY, cosX, sinX, scale, this._projTmpB);
           ctx.moveTo(this._projTmp.sx, this._projTmp.sy);
           ctx.lineTo(this._projTmpB.sx, this._projTmpB.sy);
         }
@@ -1973,7 +2280,7 @@
           node.kind = 'fixed';
           node.el = f.el;
           node.filled = true;
-          this.projectInto(f.x, f.y, f.z, w, h, cosY, sinY, cosX, sinX, scale, node);
+          this.projectInto(f.x, f.y, f.z, w, centerY, cosY, sinY, cosX, sinX, scale, node);
         }
         for (let i = 0; i < targets.length; i++) {
           const t = targets[i];
@@ -1982,7 +2289,7 @@
           node.kind = 'target';
           node.el = t.el;
           node.filled = t.filled;
-          this.projectInto(t.x, t.y, t.z, w, h, cosY, sinY, cosX, sinX, scale, node);
+          this.projectInto(t.x, t.y, t.z, w, centerY, cosY, sinY, cosX, sinX, scale, node);
         }
 
         const activeNodes = this._nodes.slice(0, totalNodes);
@@ -1993,11 +2300,11 @@
           const n = activeNodes[i];
           const st = ELEMENT_STYLE[n.el] || ELEMENT_STYLE.Fe;
           if (n.kind === 'fixed') {
-            this.drawSphere(ctx, n.sx, n.sy, (st.r - 3) * n.persp, n.el, true);
+            this.drawSphere(ctx, n.sx, n.sy, (st.r - 3) * n.persp * nodeScale, n.el, true);
           } else if (n.filled) {
-            this.drawSphere(ctx, n.sx, n.sy, st.r * n.persp, n.el, false);
+            this.drawSphere(ctx, n.sx, n.sy, st.r * n.persp * nodeScale, n.el, false);
           } else {
-            const r = st.r * n.persp * pulseScale;
+            const r = st.r * n.persp * nodeScale * pulseScale;
             ctx.fillStyle = 'rgba(6, 182, 212, 0.18)';
             ctx.beginPath();
             ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
@@ -2022,7 +2329,7 @@
 
         // 4. Floating Side Atom Trays (Left: Fe & Ti, Right: C)
         const trays = this.getSideTrays(w, h);
-        ctx.font = '700 10px Inter, sans-serif';
+        ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'alphabetic';
         for (let i = 0; i < trays.length; i++) {
@@ -2107,7 +2414,7 @@
         }
 
         if (this.floatTexts.length > 0) {
-          ctx.font = '700 20px Rajdhani, sans-serif';
+          ctx.font = '700 20px Outfit, sans-serif';
           ctx.textAlign = 'center';
           ctx.lineWidth = 4;
           ctx.strokeStyle = 'rgba(11, 15, 23, 0.85)';
@@ -2185,31 +2492,55 @@
         this.bindUIEvents();
         this.resize();
         this.renderHub();
+        this.runIntroSequence();
         requestAnimationFrame(this._loopBound);
+      }
+
+      runIntroSequence() {
+        const splash = document.getElementById('intro-splash');
+        const gate = document.getElementById('screen-camera-gate');
+        if (!splash || !gate) return;
+
+        let dismissed = false;
+        const dismiss = () => {
+          if (dismissed) return;
+          dismissed = true;
+          splash.classList.add('is-dismissed');
+          gate.classList.add('is-visible');
+          setTimeout(() => {
+            splash.style.display = 'none';
+          }, 700);
+        };
+
+        splash.addEventListener('click', dismiss, { once: true });
+        setTimeout(dismiss, 1650);
       }
 
       bindUIEvents() {
         window.addEventListener('resize', () => this.resize());
+        window.addEventListener('orientationchange', () => {
+          setTimeout(() => this.resize(), 120);
+        });
 
         // Camera Permission Gate Button
         const btnCam = document.getElementById('btn-enable-camera');
         btnCam.addEventListener('click', async () => {
           this.sfx.unlock();
           btnCam.disabled = true;
-          btnCam.textContent = 'Starting Camera...';
+          btnCam.textContent = 'Initializing Camera…';
           const errBox = document.getElementById('camera-error-box');
           errBox.classList.add('hidden');
 
           try {
             await this.tracker.start();
-            document.getElementById('screen-camera-gate').classList.add('hidden');
+            document.getElementById('screen-camera-gate').classList.remove('is-visible');
             this.showHub();
-            this.showToast('AR Webcam Ready! Show your hand to play.');
+            this.showToast('AR Vision ready — raise a hand to begin.');
           } catch (err) {
             errBox.textContent = err.message;
             errBox.classList.remove('hidden');
             btnCam.disabled = false;
-            btnCam.textContent = 'Retry Camera';
+            btnCam.textContent = 'Retry Camera Access';
           }
         });
 
@@ -2259,7 +2590,8 @@
         const w = window.innerWidth;
         const h = window.innerHeight;
         const rawDpr = window.devicePixelRatio || 1;
-        const dpr = Math.min(rawDpr, (w * h > 1400000) ? 1.25 : 1.5);
+        const isCompact = this.tracker.isMobile || w < 768;
+        const dpr = Math.min(rawDpr, isCompact ? 1.25 : ((w * h > 1400000) ? 1.25 : 1.5));
 
         this.dpr = dpr;
         this.logicalW = w;
@@ -2267,6 +2599,7 @@
         this.canvas.width = Math.round(w * dpr);
         this.canvas.height = Math.round(h * dpr);
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        this.tracker.syncVideoSize();
       }
 
       updateCVStatusPill(status, text) {
@@ -2295,12 +2628,12 @@
       showToast(msg) {
         const wrap = document.getElementById('toast-wrap');
         document.getElementById('toast-text').textContent = msg;
-        wrap.classList.remove('opacity-0');
-        wrap.classList.add('opacity-100');
+        wrap.classList.remove('opacity-0', '-translate-y-2');
+        wrap.classList.add('opacity-100', 'translate-y-0');
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(() => {
-          wrap.classList.remove('opacity-100');
-          wrap.classList.add('opacity-0');
+          wrap.classList.remove('opacity-100', 'translate-y-0');
+          wrap.classList.add('opacity-0', '-translate-y-2');
         }, 2800);
       }
 
@@ -2326,7 +2659,7 @@
       renderLeaderboardList(el, gameId) {
         const list = this.storage.getLeaderboard(gameId);
         if (list.length === 0) {
-          el.innerHTML = `<div class="text-slate-400 italic py-2 text-center">No scores yet. Play a round to claim #1!</div>`;
+          el.innerHTML = `<div class="text-slate-400 italic py-2.5 text-center">No scores recorded yet. Complete a session to claim #1.</div>`;
           return;
         }
         el.innerHTML = list.map((item, idx) => `
@@ -2343,14 +2676,11 @@
       showHub() {
         this.activeGame = null;
         this.ctx.clearRect(0, 0, this.logicalW, this.logicalH);
-        document.getElementById('screen-game-hud').classList.add('hidden');
-        document.getElementById('screen-game-hud').classList.remove('flex');
-        document.getElementById('screen-gameover').classList.add('hidden');
-        document.getElementById('screen-gameover').classList.remove('flex');
+        document.getElementById('screen-game-hud').classList.remove('is-visible');
+        document.getElementById('screen-gameover').classList.remove('is-visible');
         document.getElementById('btn-nav-hub').classList.add('hidden');
         document.getElementById('btn-nav-hub').classList.remove('flex');
-        document.getElementById('screen-hub').classList.remove('hidden');
-        document.getElementById('screen-hub').classList.add('flex');
+        document.getElementById('screen-hub').classList.add('is-visible');
         this.renderHub();
       }
 
@@ -2358,12 +2688,9 @@
         this.sfx.unlock();
         this.activeGameId = gameId;
 
-        document.getElementById('screen-hub').classList.add('hidden');
-        document.getElementById('screen-hub').classList.remove('flex');
-        document.getElementById('screen-gameover').classList.add('hidden');
-        document.getElementById('screen-gameover').classList.remove('flex');
-        document.getElementById('screen-game-hud').classList.remove('hidden');
-        document.getElementById('screen-game-hud').classList.add('flex');
+        document.getElementById('screen-hub').classList.remove('is-visible');
+        document.getElementById('screen-gameover').classList.remove('is-visible');
+        document.getElementById('screen-game-hud').classList.add('is-visible');
         document.getElementById('btn-nav-hub').classList.remove('hidden');
         document.getElementById('btn-nav-hub').classList.add('flex');
 
@@ -2389,7 +2716,7 @@
         const isHigh = score > 0 && score > prevBest;
 
         document.getElementById('go-highscore-badge').classList.toggle('hidden', !isHigh);
-        document.getElementById('go-title').textContent = gameId === 'ninja' ? 'MILL SHIFT OVER' : '3D SPRINT COMPLETE';
+        document.getElementById('go-title').textContent = gameId === 'ninja' ? 'INSPECTION COMPLETE' : 'CRYSTAL SPRINT COMPLETE';
         document.getElementById('go-reason').textContent = reason;
         document.getElementById('go-score').textContent = score.toLocaleString();
         document.getElementById('go-stat-label').textContent = statLabel;
@@ -2399,9 +2726,7 @@
 
         this.renderLeaderboardList(document.getElementById('go-lb-list'), gameId);
 
-        const modal = document.getElementById('screen-gameover');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
+        document.getElementById('screen-gameover').classList.add('is-visible');
       }
 
       updateHUD(hud) {
